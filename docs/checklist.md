@@ -35,11 +35,11 @@ Steps match the build order in `design-doc.md`. Finish a step before starting th
 
 ## 3. Transform: `espn/parse.py`
 
-- [ ] Write `parse_teams`: one row per team per season
-- [ ] Write `parse_matchups`: one row per game, with `is_complete`
-- [ ] Set `is_complete` false if `winner` is `UNDECIDED` or the score is 0-0 (ESPN marks some unplayed games as decided)
-- [ ] Skip bye weeks
-- [ ] Test against fixtures with no network
+- [x] Write `parse_teams`: one row per team per season
+- [x] Write `parse_matchups`: one row per game, with `is_complete`
+- [x] Set `is_complete` false if `winner` is `UNDECIDED` or the score is 0-0 (ESPN marks some unplayed games as decided)
+- [x] Skip bye weeks
+- [x] Test against fixtures with no network
 
 **Done when:** tests pass offline and team records match ESPN.
 

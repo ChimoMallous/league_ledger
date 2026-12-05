@@ -12,7 +12,7 @@ Out of scope: a frontend, user accounts, writing to ESPN, other sports, an ORM o
 
 ## Status
 
-Nov 18, 2026 — step 2 done, CI green on every push (M4). Next: step 3, `espn/parse.py`.
+Dec 5, 2026 — **M1 (Offline ETL) reached.** Fetching and parsing tested against fixtures, no network. Next: step 4, Load.
 
 Timeline: phases 1 and 2 by summer 2027, phase 3 live for the 2027 NFL season.
 
@@ -68,14 +68,14 @@ Everything is keyed by `league_id` and `season`. Loads are upserts, so re-syncin
 | `leagues` | League | league\_id (PK), name, first\_season, last\_synced\_at |
 | `members` | ESPN user in a league | league\_id, member\_id, display\_name |
 | `teams` | Team per season | league\_id, season, team\_id, member\_id, name, wins, losses, points\_for, points\_against, final\_rank |
-| `matchups` | Game | league\_id, season, week, home\_team\_id, away\_team\_id, home\_score, away\_score, is\_playoff, is\_complete |
+| `matchups` | Game | league\_id, season, week, home\_team\_id, away\_team\_id, home\_score, away\_score, playoff\_tier, is\_complete |
 | `roster_slots` | Player per team per week | league\_id, season, week, team\_id, player\_id, player\_name, position, lineup\_slot, points |
 
 `raw_payloads` keeps ESPN's JSON so the parser can be rerun without refetching.
 
-`is_complete` comes from ESPN marking unplayed games `winner: "UNDECIDED"`. Future weeks
-arrive with 0–0 scores, so without this flag every lowest-score and closest-game query is
-wrong.
+`is_complete` is false when ESPN marks a game `winner: "UNDECIDED"` or the score is 0–0
+(ESPN marks some unplayed placeholder games as decided). Without this flag every
+lowest-score and closest-game query is wrong.
 
 ## API endpoints
 
@@ -105,7 +105,7 @@ ESPN cookies come in as request headers on `POST /sync`, or from environment var
 | Data access | Raw SQL with psycopg | The SQL is the point of the project |
 | Migrations | None yet, one `schema.sql` | Dev data can just be re-synced |
 | ESPN access | httpx, not `espn_api` | Parsing the JSON is the real work |
-| Ties | Not stored | Decimal scoring makes ties near-impossible; revisit for whole-number leagues |
+| Ties | Stored | Rare with decimal scoring, but whole-number leagues have them and wins + losses should always equal games played |
 | Sync | On demand, plus one trigger a scheduler can call | History doesn't need a scheduler; weekly recaps need fresh data |
 | Config | Environment variables (python-dotenv, or pydantic-settings if typed config is worth it) | Standard, works the same locally and in production |
 | Hosting | Render or Fly.io, Postgres on Neon | Free tiers, real deployment |

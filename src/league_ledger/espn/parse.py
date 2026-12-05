@@ -17,3 +17,27 @@ def parse_teams(data: dict) -> list[dict]:
             }
         )
     return rows
+
+
+def parse_matchups(data: dict) -> list[dict]:
+    rows = []
+    for game in data["schedule"]:
+        if "away" not in game:
+            continue
+
+        home_score = round(game["home"]["totalPoints"], 2)
+        away_score = round(game["away"]["totalPoints"], 2)
+        rows.append(
+            {
+                "season": data["seasonId"],
+                "week": game["matchupPeriodId"],
+                "home_team_id": game["home"]["teamId"],
+                "away_team_id": game["away"]["teamId"],
+                "home_score": home_score,
+                "away_score": away_score,
+                "playoff_tier": game["playoffTierType"],
+                "is_complete": game["winner"] != "UNDECIDED"
+                and (home_score > 0 or away_score > 0),
+            }
+        )
+    return rows
