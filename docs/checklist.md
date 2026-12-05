@@ -48,7 +48,7 @@ Steps match the build order in `design-doc.md`. Finish a step before starting th
 - [x] Write `docker-compose.yml`
 - [x] Write `sql/schema.sql`: `teams`, `matchups`, `raw_payloads` (`leagues`, `members` added in step 5, `roster_slots` in step 6)
 - [x] Write `db.py`
-- [ ] Save to `raw_payloads` first
+- [x] Save to `raw_payloads` first
 - [ ] Upsert one season
 - [ ] Loop over `previousSeasons`
 - [ ] Record failed seasons and keep going
