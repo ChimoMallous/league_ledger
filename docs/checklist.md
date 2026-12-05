@@ -45,7 +45,7 @@ Steps match the build order in `design-doc.md`. Finish a step before starting th
 
 ## 4. Load
 
-- [ ] Write `docker-compose.yml`
+- [x] Write `docker-compose.yml`
 - [ ] Write `sql/schema.sql`
 - [ ] Write `db.py`
 - [ ] Save to `raw_payloads` first

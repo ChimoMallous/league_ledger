@@ -12,7 +12,7 @@ Out of scope: a frontend, user accounts, writing to ESPN, other sports, an ORM o
 
 ## Status
 
-Dec 5, 2026 — **M1 (Offline ETL) reached.** Fetching and parsing tested against fixtures, no network. Next: step 4, Load.
+Dec 5, 2026 — **M1 (Offline ETL) reached.** Step 4 in progress: Postgres runs in Docker; `schema.sql` next.
 
 Timeline: phases 1 and 2 by summer 2027, phase 3 live for the 2027 NFL season.
 
