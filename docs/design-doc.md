@@ -12,7 +12,7 @@ Out of scope: a frontend, user accounts, writing to ESPN, other sports, an ORM o
 
 ## Status
 
-Dec 5, 2026 — **M1 (Offline ETL) reached.** Step 4 in progress: Postgres runs in Docker; `schema.sql` next.
+Dec 5, 2026 — **M1 (Offline ETL) reached.** Step 4 in progress: Postgres in Docker, schema for `teams`, `matchups`, `raw_payloads`; `db.py` next.
 
 Timeline: phases 1 and 2 by summer 2027, phase 3 live for the 2027 NFL season.
 
@@ -118,6 +118,7 @@ ESPN cookies come in as request headers on `POST /sync`, or from environment var
 - `status.previousSeasons` over-reports. League 2127 lists 2016–2025, but 2016 and 2017 return 404 and 2018 returns 401 — only 2019 onward fetch. Treat it as a list of candidates and record which seasons actually loaded.
 - 401 does not only mean expired cookies. A public league returns 401 for seasons that require auth. Pass the status through and name the season that failed.
 - The `leagueHistory` fallback for pre-2018 seasons is **unverified**. It returned 404 for every year tried on league 2127, including years the seasons endpoint serves fine. Test it against a private league with cookies before building that branch.
+- `raw_payloads` is keyed by `(league_id, season, view)`, so a re-fetch replaces the old row. `mRoster` is per week, so step 6 needs the week in that key or week 2 overwrites week 1.
 - Roster data is fetched per week, so one league is roughly 17 requests a season. A full sync of eight seasons is ~140 calls, which may be too slow for a synchronous `POST /sync`.
 - The LLM can invent or change numbers. Recaps are validated: every number in the output must match the database, or the recap is rejected.
 - Make.com credits expire March 11, 2027, before the 2027 season. Prototype the scenario before then, and keep delivery swappable.

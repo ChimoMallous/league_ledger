@@ -26,3 +26,13 @@ create table if not exists matchups (
     is_complete boolean not null,
     primary key (league_id, season, week, home_team_id)
 );
+
+
+create table if not exists raw_payloads (
+    league_id integer not null,
+    season integer not null,
+    view text not null,
+    fetched_at timestamptz not null default now(),
+    payload jsonb not null,
+    primary key (league_id, season, view)
+);
