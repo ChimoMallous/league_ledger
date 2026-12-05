@@ -14,3 +14,30 @@ def save_raw_payload(
         """,
         (league_id, season, view, Jsonb(payload)),
     )
+
+
+def save_teams(conn: psycopg.Connection, league_id: int, rows: list[dict]) -> None:
+    for row in rows:
+        conn.execute(
+            """
+            insert into teams (
+                league_id, season, team_id, member_id, name, wins, losses, ties,
+                final_rank, points_for, points_against
+            )
+            values (
+                %(league_id)s, %(season)s, %(team_id)s, %(member_id)s, %(name)s,
+                %(wins)s, %(losses)s, %(ties)s, %(final_rank)s, %(points_for)s,
+                %(points_against)s
+            )
+            on conflict (league_id, season, team_id) do update set
+                member_id = excluded.member_id,
+                name = excluded.name,
+                wins = excluded.wins,
+                losses = excluded.losses,
+                ties = excluded.ties,
+                final_rank = excluded.final_rank,
+                points_for = excluded.points_for,
+                points_against = excluded.points_against
+            """,
+            {**row, "league_id": league_id},
+        )
