@@ -12,7 +12,7 @@ Out of scope: a frontend, user accounts, writing to ESPN, other sports, an ORM o
 
 ## Status
 
-Dec 5, 2026 — **M1 (Offline ETL) reached.** Step 4 in progress: Postgres in Docker, schema for `teams`, `matchups`, `raw_payloads`; `db.py` next.
+Dec 5, 2026 — **M1 (Offline ETL) reached.** Step 4 in progress: Postgres in Docker, schema for `teams`, `matchups`, `raw_payloads`; `db.py` connects. Next: save raw payloads.
 
 Timeline: phases 1 and 2 by summer 2027, phase 3 live for the 2027 NFL season.
 
@@ -34,7 +34,7 @@ Timeline: phases 1 and 2 by summer 2027, phase 3 live for the 2027 NFL season.
 
 ## Architecture
 
-Routers handle HTTP, `services/` runs the sync, `espn/` talks to ESPN, and `queries/` holds all the SQL.
+Routers handle HTTP, `services/` runs the sync, `espn/` talks to ESPN, `load.py` writes rows to Postgres, and `queries/` holds the read SQL.
 
 &#91;embedded content: request flow · 4 layers, 1 database\]
 
@@ -49,6 +49,7 @@ league-ledger/
     main.py
     config.py
     db.py
+    load.py
     schemas.py
     espn/        client.py, parse.py
     services/    sync.py, recap.py
