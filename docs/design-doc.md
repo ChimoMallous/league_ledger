@@ -12,7 +12,7 @@ Out of scope: a frontend, user accounts, writing to ESPN, other sports, an ORM o
 
 ## Status
 
-Dec 5, 2026 — **M1 (Offline ETL) reached.** Step 4 in progress: Postgres in Docker, schema for `teams`, `matchups`, `raw_payloads`; `db.py` connects, `load.py` upserts raw payloads. Next: upsert teams and matchups.
+Dec 5, 2026 — **M1 (Offline ETL) reached.** Step 4 in progress: Postgres in Docker, schema for `teams`, `matchups`, `raw_payloads`; `db.py` connects, `load.py` upserts raw payloads, teams and matchups for one season. Next: loop over `previousSeasons`.
 
 Timeline: phases 1 and 2 by summer 2027, phase 3 live for the 2027 NFL season.
 

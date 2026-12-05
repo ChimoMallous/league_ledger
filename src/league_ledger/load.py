@@ -41,3 +41,27 @@ def save_teams(conn: psycopg.Connection, league_id: int, rows: list[dict]) -> No
             """,
             {**row, "league_id": league_id},
         )
+
+
+def save_matchups(conn: psycopg.Connection, league_id: int, rows: list[dict]) -> None:
+    for row in rows:
+        conn.execute(
+            """
+            insert into matchups (
+                league_id, season, week, home_team_id, away_team_id, home_score,
+                away_score, playoff_tier, is_complete
+            )
+            values (
+                %(league_id)s, %(season)s, %(week)s, %(home_team_id)s,
+                %(away_team_id)s, %(home_score)s, %(away_score)s, %(playoff_tier)s,
+                %(is_complete)s
+            )
+            on conflict (league_id, season, week, home_team_id) do update set
+                away_team_id = excluded.away_team_id,
+                home_score = excluded.home_score,
+                away_score = excluded.away_score,
+                playoff_tier = excluded.playoff_tier,
+                is_complete = excluded.is_complete
+            """,
+            {**row, "league_id": league_id},
+        )

@@ -49,7 +49,7 @@ Steps match the build order in `design-doc.md`. Finish a step before starting th
 - [x] Write `sql/schema.sql`: `teams`, `matchups`, `raw_payloads` (`leagues`, `members` added in step 5, `roster_slots` in step 6)
 - [x] Write `db.py`
 - [x] Save to `raw_payloads` first
-- [ ] Upsert one season
+- [x] Upsert one season
 - [ ] Loop over `previousSeasons`
 - [ ] Record failed seasons and keep going
 
