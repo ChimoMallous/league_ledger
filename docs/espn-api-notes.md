@@ -70,3 +70,6 @@ finished. Need a 2026 fixture to cover it.
 `status.previousSeasons` only comes back with `mSettings` (and `mTeam`). With no view, `status`
 has just `currentMatchupPeriod`, `isActive`, and `latestScoringPeriod`. For league 2127 on
 Dec 5, 2026: the 2026 season exists and is active, and `previousSeasons` is 2016-2025.
+
+League 1 returns 401 for 2026, not 404, so a low league id may exist but be private. Don't
+assume 401 means expired cookies; the API passes the message through.

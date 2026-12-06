@@ -12,7 +12,7 @@ Out of scope: a frontend, user accounts, writing to ESPN, other sports, an ORM o
 
 ## Status
 
-Dec 5, 2026 — **M2 (League in Postgres) reached.** `sync_league` loads league 2127: 2019–2026 loaded (80 teams, 660 matchups), 2016–2017 not found, 2018 private. Syncing twice changes nothing. Step 5 in progress: `GET /health` checks the database. Next: `POST /sync`.
+Dec 5, 2026 — **M2 (League in Postgres) reached.** `sync_league` loads league 2127: 2019–2026 loaded (80 teams, 660 matchups), 2016–2017 not found, 2018 private. Syncing twice changes nothing. Step 5 in progress: `GET /health` checks the database; `POST /sync` works for public leagues. Next: cookies for private leagues.
 
 Timeline: phases 1 and 2 by summer 2027, phase 3 live for the 2027 NFL season.
 
