@@ -1,10 +1,8 @@
 from league_ledger.db import connect
-from league_ledger.services.sync import sync_season
+from league_ledger.services.sync import sync_league
 
 with connect() as conn:
-    sync_season(conn, 2127, 2024)
-    for table in ("teams", "matchups"):
-        count = conn.execute(
-            f"select count(*) from {table} where season = 2024"
-        ).fetchone()[0]
-        print(f"{table} in 2024: {count}")
+    print(sync_league(conn, 2127, 2026))
+    for table in ("raw_payloads", "teams", "matchups"):
+        count = conn.execute(f"select count(*) from {table}").fetchone()[0]
+        print(f"{table}: {count}")

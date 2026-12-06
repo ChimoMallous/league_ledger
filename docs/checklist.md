@@ -50,8 +50,8 @@ Steps match the build order in `design-doc.md`. Finish a step before starting th
 - [x] Write `db.py`
 - [x] Save to `raw_payloads` first
 - [x] Upsert one season
-- [ ] Loop over `previousSeasons`
-- [ ] Record failed seasons and keep going
+- [x] Loop over `previousSeasons`
+- [x] Record failed seasons and keep going
 
 **Done when:** loading twice gives the same row counts and a league with dead seasons still finishes.
 

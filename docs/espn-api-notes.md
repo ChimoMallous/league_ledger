@@ -66,3 +66,7 @@ WINNERS_CONSOLATION_LADDER, so `!= "NONE"` counts consolation games as playoffs.
 
 `winner` is HOME, AWAY, or UNDECIDED. The 2025 fixture has no UNDECIDED because that season
 finished. Need a 2026 fixture to cover it.
+
+`status.previousSeasons` only comes back with `mSettings` (and `mTeam`). With no view, `status`
+has just `currentMatchupPeriod`, `isActive`, and `latestScoringPeriod`. For league 2127 on
+Dec 5, 2026: the 2026 season exists and is active, and `previousSeasons` is 2016-2025.

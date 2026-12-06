@@ -12,7 +12,7 @@ Out of scope: a frontend, user accounts, writing to ESPN, other sports, an ORM o
 
 ## Status
 
-Dec 5, 2026 — **M1 (Offline ETL) reached.** Step 4 in progress: Postgres in Docker, schema for `teams`, `matchups`, `raw_payloads`; `db.py` connects, `sync_season` runs the full pipeline against live ESPN (2024 loaded end to end). Next: loop over `previousSeasons`.
+Dec 5, 2026 — **M2 (League in Postgres) reached.** `sync_league` loads league 2127: 2019–2026 loaded (80 teams, 660 matchups), 2016–2017 not found, 2018 private. Syncing twice changes nothing. Next: step 5, Serve.
 
 Timeline: phases 1 and 2 by summer 2027, phase 3 live for the 2027 NFL season.
 
@@ -123,7 +123,7 @@ ESPN cookies come in as request headers on `POST /sync`, or from environment var
 - Roster data is fetched per week, so one league is roughly 17 requests a season. A full sync of eight seasons is ~140 calls, which may be too slow for a synchronous `POST /sync`.
 - The LLM can invent or change numbers. Recaps are validated: every number in the output must match the database, or the recap is rejected.
 - Make.com credits expire March 11, 2027, before the 2027 season. Prototype the scenario before then, and keep delivery swappable.
-- No live weeks until September 2027. Season-in-review and rivalry recaps cover the offseason.
+- The 2026 season is live now (Dec 2026, 60 of 75 games complete), so `is_complete` and weekly recaps can be tested on real in-progress data. After it ends, there are no live weeks until September 2027; season-in-review and rivalry recaps cover the offseason.
 - Still open: whether to allow deleting a synced league.
 
 ## Milestones
