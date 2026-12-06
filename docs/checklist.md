@@ -57,7 +57,7 @@ Steps match the build order in `design-doc.md`. Finish a step before starting th
 
 ## 5. Serve
 
-- [ ] `GET /health`
+- [x] `GET /health`
 - [ ] `POST /leagues/{league_id}/sync`
 - [ ] `GET /leagues/{league_id}`
 - [ ] Standings
