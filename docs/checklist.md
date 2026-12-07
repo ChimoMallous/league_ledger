@@ -58,7 +58,7 @@ Steps match the build order in `design-doc.md`. Finish a step before starting th
 ## 5. Serve
 
 - [x] `GET /health`
-- [ ] `POST /leagues/{league_id}/sync` (public leagues done; cookies next)
+- [x] `POST /leagues/{league_id}/sync` (public leagues)
 - [ ] `GET /leagues/{league_id}`
 - [ ] Standings
 - [ ] Matchups
@@ -66,6 +66,7 @@ Steps match the build order in `design-doc.md`. Finish a step before starting th
 - [ ] Records
 - [ ] Head-to-head
 - [ ] Merge duplicate accounts so one person isn't split across seasons
+- [ ] Private leagues: `X-ESPN-S2` and `X-ESPN-SWID` headers on `POST /sync`, never stored or logged
 
 **Done when:** a league can be synced from an empty database and read back.
 
@@ -103,18 +104,30 @@ Steps match the build order in `design-doc.md`. Finish a step before starting th
 
 - [ ] One endpoint or CLI command a scheduler can trigger
 
-## 12. Recap endpoint
+## 12. Insight queries
 
-- [ ] SQL for one week's stats
-- [ ] One LLM call with only that data
-- [ ] Reject recaps with numbers that don't match the database
-- [ ] Offseason recaps: season-in-review, rivalries
+- [ ] Most points against
+- [ ] Unluckiest team: actual wins vs. all-play expected wins
+- [ ] Biggest blowouts and closest games
+- [ ] Best and worst seasons
 
-## 13. Delivery with Make.com
+## 13. Ask endpoint
 
-- [ ] Weekly scenario: call the recap endpoint, post to the league chat
-- [ ] Prototype before March 11, 2027
+- [ ] Tool definitions for the `queries/` functions
+- [ ] `POST /leagues/{league_id}/ask`: tool-calling loop, max 5 calls
+- [ ] Reject answers with numbers not in the tool results
+- [ ] Response lists the tools called
 
-## 14. README
+## 14. Evals
 
-- [ ] Real usage metric
+- [ ] Fixed questions with answers from the database, in `tests/evals/`
+- [ ] Run on demand with a pytest marker; report a score
+
+## 15. README
+
+- [ ] Real usage metric and eval score
+
+## Optional
+
+- [ ] Recaps built on the same tools
+- [ ] Make.com delivery to the league chat
