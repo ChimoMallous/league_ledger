@@ -12,7 +12,7 @@ Out of scope: a frontend, user accounts, writing to ESPN, other sports, an ORM o
 
 ## Status
 
-Dec 5, 2026 — **M2 (League in Postgres) reached.** `sync_league` loads league 2127: 2019–2026 loaded (80 teams, 660 matchups), 2016–2017 not found, 2018 private. Syncing twice changes nothing. Step 5 in progress: `GET /health` checks the database; `POST /sync` works for public leagues (private leagues deferred to the end of step 5). Standings endpoint done, with `get_standings` tested against real Postgres. Next: matchups.
+Dec 5, 2026 — **M2 (League in Postgres) reached.** `sync_league` loads league 2127: 2019–2026 loaded (80 teams, 660 matchups), 2016–2017 not found, 2018 private. Syncing twice changes nothing. Step 5 in progress: `GET /health` checks the database; `POST /sync` works for public leagues (private leagues deferred to the end of step 5). Standings and matchups endpoints done; queries tested against real Postgres. Next: champions.
 
 Timeline: phases 1 and 2 by summer 2027, phase 3 live for the 2027 NFL season.
 
@@ -145,6 +145,7 @@ ESPN cookies come in as request headers on `POST /sync`, or from environment var
 | Query function | Answers questions like |
 | --- | --- |
 | `get_standings(league_id, season)` | "Who won 2023?", "What was my record last year?" |
+| `get_matchups(league_id, season, week=None)` | "Who did I play in week 3?", "What was the score of the 2024 final?" |
 
 ## Risks
 

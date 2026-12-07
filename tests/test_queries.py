@@ -3,11 +3,14 @@ from pathlib import Path
 
 from conftest import TEST_LEAGUE_ID
 
-from league_ledger.espn.parse import parse_teams
-from league_ledger.load import save_teams
+from league_ledger.espn.parse import parse_matchups, parse_teams
+from league_ledger.load import save_matchups, save_teams
+from league_ledger.queries.matchups import get_matchups
 from league_ledger.queries.standings import get_standings
 
-TEAM_FIXTURE = Path(__file__).parent / "fixtures" / "2025_mTeam.json"
+FIXTURES = Path(__file__).parent / "fixtures"
+TEAM_FIXTURE = FIXTURES / "2025_mTeam.json"
+MATCHUP_FIXTURE = FIXTURES / "2025_mMatchupScore.json"
 
 
 def team(team_id, wins, points_for, final_rank=0):
@@ -57,3 +60,40 @@ def test_standings_in_progress_season_sorted_by_wins_then_points(db):
 
 def test_standings_unknown_season_returns_empty_list(db):
     assert get_standings(db, TEST_LEAGUE_ID, 1999) == []
+
+
+def load_2025(db):
+    teams = json.loads(TEAM_FIXTURE.read_text(encoding="utf-8"))
+    matchups = json.loads(MATCHUP_FIXTURE.read_text(encoding="utf-8"))
+    save_teams(db, TEST_LEAGUE_ID, parse_teams(teams))
+    save_matchups(db, TEST_LEAGUE_ID, parse_matchups(matchups))
+
+
+def test_matchups_whole_season(db):
+    load_2025(db)
+
+    rows = get_matchups(db, TEST_LEAGUE_ID, 2025)
+
+    assert len(rows) == 85
+    assert [row["week"] for row in rows] == sorted(row["week"] for row in rows)
+
+
+def test_matchups_one_week_with_team_names(db):
+    load_2025(db)
+
+    rows = get_matchups(db, TEST_LEAGUE_ID, 2025, week=1)
+
+    assert len(rows) == 5
+    assert {row["week"] for row in rows} == {1}
+    game = next(row for row in rows if row["home_team_id"] == 2)
+    assert game["away_team_id"] == 9
+    assert game["home_score"] == 105.22
+    assert game["away_score"] == 108.48
+    assert game["home_team"] and game["away_team"]
+    assert game["is_complete"] is True
+
+
+def test_matchups_unknown_week_returns_empty_list(db):
+    load_2025(db)
+
+    assert get_matchups(db, TEST_LEAGUE_ID, 2025, week=99) == []

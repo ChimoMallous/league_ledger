@@ -61,7 +61,7 @@ Steps match the build order in `design-doc.md`. Finish a step before starting th
 - [x] `POST /leagues/{league_id}/sync` (public leagues)
 - [ ] `GET /leagues/{league_id}`
 - [x] Standings
-- [ ] Matchups
+- [x] Matchups
 - [ ] Champions
 - [ ] Records
 - [ ] Head-to-head

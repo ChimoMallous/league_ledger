@@ -114,3 +114,33 @@ def test_standings_404_when_no_rows(monkeypatch):
 
     assert response.status_code == 404
     assert response.json() == {"detail": "No standings for league 2127 in 1999"}
+
+
+def test_matchups_passes_week_filter(monkeypatch):
+    calls = []
+
+    def fake_get_matchups(conn, league_id, season, week):
+        calls.append((league_id, season, week))
+        return [{"week": 3}]
+
+    monkeypatch.setattr(main, "connect", lambda: FakeConnection())
+    monkeypatch.setattr(main, "get_matchups", fake_get_matchups)
+
+    assert client.get("/leagues/2127/seasons/2025/matchups").status_code == 200
+    assert client.get("/leagues/2127/seasons/2025/matchups?week=3").status_code == 200
+    assert calls == [(2127, 2025, None), (2127, 2025, 3)]
+
+
+def test_matchups_404_when_no_rows(monkeypatch):
+    monkeypatch.setattr(main, "connect", lambda: FakeConnection())
+    monkeypatch.setattr(main, "get_matchups", lambda conn, league_id, season, week: [])
+
+    response = client.get("/leagues/2127/seasons/2025/matchups?week=99")
+
+    assert response.status_code == 404
+
+
+def test_matchups_rejects_non_numeric_week():
+    response = client.get("/leagues/2127/seasons/2025/matchups?week=abc")
+
+    assert response.status_code == 422
