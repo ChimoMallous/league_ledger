@@ -7,7 +7,9 @@ def get_standings(conn: psycopg.Connection, league_id: int, season: int) -> list
         cur.execute(
             """
             select team_id, name, wins, losses, ties,
-                   points_for, points_against, final_rank
+                   points_for::float as points_for,
+                   points_against::float as points_against,
+                   final_rank
             from teams
             where league_id = %s and season = %s
             order by nullif(final_rank, 0) nulls last, wins desc, points_for desc

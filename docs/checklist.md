@@ -60,7 +60,7 @@ Steps match the build order in `design-doc.md`. Finish a step before starting th
 - [x] `GET /health`
 - [x] `POST /leagues/{league_id}/sync` (public leagues)
 - [ ] `GET /leagues/{league_id}`
-- [ ] Standings (`get_standings` done; endpoint next)
+- [x] Standings
 - [ ] Matchups
 - [ ] Champions
 - [ ] Records

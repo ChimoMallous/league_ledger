@@ -4,6 +4,7 @@ from fastapi.responses import JSONResponse
 
 from league_ledger.db import connect
 from league_ledger.espn.client import ESPNUnavailable, LeagueIsPrivate, LeagueNotFound
+from league_ledger.queries.standings import get_standings
 from league_ledger.services.sync import sync_league
 
 CURRENT_SEASON = 2026
@@ -34,3 +35,14 @@ def sync(league_id: int) -> dict:
         raise HTTPException(status_code=401, detail=str(exc)) from exc
     except ESPNUnavailable as exc:
         raise HTTPException(status_code=502, detail=str(exc)) from exc
+
+
+@app.get("/leagues/{league_id}/seasons/{season}/standings")
+def standings(league_id: int, season: int) -> list[dict]:
+    with connect() as conn:
+        rows = get_standings(conn, league_id, season)
+    if not rows:
+        raise HTTPException(
+            status_code=404, detail=f"No standings for league {league_id} in {season}"
+        )
+    return rows

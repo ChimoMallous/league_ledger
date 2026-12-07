@@ -86,3 +86,31 @@ def test_sync_rejects_non_numeric_league_id():
     response = client.post("/leagues/abc/sync")
 
     assert response.status_code == 422
+
+
+def test_standings_returns_rows(monkeypatch):
+    rows = [{"team_id": 2, "name": "Team 2", "wins": 10}]
+    calls = []
+
+    def fake_get_standings(conn, league_id, season):
+        calls.append((league_id, season))
+        return rows
+
+    monkeypatch.setattr(main, "connect", lambda: FakeConnection())
+    monkeypatch.setattr(main, "get_standings", fake_get_standings)
+
+    response = client.get("/leagues/2127/seasons/2025/standings")
+
+    assert response.status_code == 200
+    assert response.json() == rows
+    assert calls == [(2127, 2025)]
+
+
+def test_standings_404_when_no_rows(monkeypatch):
+    monkeypatch.setattr(main, "connect", lambda: FakeConnection())
+    monkeypatch.setattr(main, "get_standings", lambda conn, league_id, season: [])
+
+    response = client.get("/leagues/2127/seasons/1999/standings")
+
+    assert response.status_code == 404
+    assert response.json() == {"detail": "No standings for league 2127 in 1999"}

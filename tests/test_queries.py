@@ -35,7 +35,7 @@ def test_standings_finished_season_sorted_by_final_rank(db):
     assert [row["final_rank"] for row in rows] == list(range(1, 11))
     team1 = next(row for row in rows if row["team_id"] == 1)
     assert team1["final_rank"] == 3
-    assert float(team1["points_for"]) == 1638.48
+    assert team1["points_for"] == 1638.48
     assert "member_id" not in team1
 
 
