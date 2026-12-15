@@ -1,3 +1,5 @@
+import os
+
 import psycopg
 
 from league_ledger.espn.client import ESPNError, fetch_season
@@ -18,10 +20,18 @@ from league_ledger.load import (
 VIEWS = ["mTeam", "mMatchupScore", "mSettings"]
 
 
+def scrubbing() -> bool:
+    """Default on. The public demo reads a stranger's league, so names are scrubbed
+    unless the operator opts out for a league of their own.
+    """
+    return os.environ.get("SCRUB_TEAM_NAMES", "1") != "0"
+
+
 def save_season(
     conn: psycopg.Connection, league_id: int, season: int, payload: dict
 ) -> None:
-    scrub_team_names(payload)
+    if scrubbing():
+        scrub_team_names(payload)
     save_raw_payload(conn, league_id, season, ",".join(VIEWS), payload)
     save_members(conn, league_id, parse_members(payload))
     save_teams(conn, league_id, parse_teams(payload))

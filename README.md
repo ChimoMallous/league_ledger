@@ -121,6 +121,16 @@ The cookies are forwarded to ESPN and used nowhere else: not stored, not logged,
 written to the raw payload. They are session credentials for your whole ESPN account, so
 treat them like a password and do not paste them into a shared terminal.
 
+### Team names
+
+Team names are replaced with `Team 1`, `Team 2`... before anything stores them, the raw
+payload included. The league this was built against belongs to a stranger, their team
+names are theirs, and none are needed: a manager's identity lives in
+`members.display_name`, which is stable across seasons where a team name is not.
+
+For a league of your own, put `SCRUB_TEAM_NAMES=0` in `.env` and sync again. Anything
+other than `0` scrubs, so a typo fails safe.
+
 ```json
 {
   "answer": "The unluckiest manager of all time is DJRogers850 with a luck rating of -7.78. They finished with 42 wins despite an expected 49.78 wins across 116 games.",
@@ -211,7 +221,7 @@ model asks for a different league and still gets the right one.
 ## Tests
 
 ```sh
-uv run pytest                              # 153 tests, no network, no API key
+uv run pytest                              # 160 tests, no network, no API key
 uv run --env-file .env pytest -m evals -s  # scores /ask, takes about 3 minutes
 ```
 
