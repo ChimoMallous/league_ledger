@@ -59,18 +59,23 @@ Steps match the build order in `design-doc.md`. Finish a step before starting th
 
 - [x] `GET /health`
 - [x] `POST /leagues/{league_id}/sync` (public leagues)
-- [ ] `GET /leagues/{league_id}`
+- [x] `GET /leagues/{league_id}`
 - [x] Standings
 - [x] Matchups
-- [ ] Champions
-- [ ] Records
-- [ ] Head-to-head
-- [ ] Merge duplicate accounts so one person isn't split across seasons
+- [x] Champions
+- [x] Records
+- [x] Head-to-head
+- [x] Merge duplicate accounts so one person isn't split across seasons
 - [ ] Private leagues: `X-ESPN-S2` and `X-ESPN-SWID` headers on `POST /sync`, never stored or logged
+      (cut: the league used for development is public)
 
 **Done when:** a league can be synced from an empty database and read back.
 
-## 6. Rosters
+## 6. Rosters - cut
+
+Not built. Weekly `mRoster` fetches multiply sync cost, and nothing
+downstream needed bench points.
+
 
 - [ ] Fetch `mRoster` per week
 - [ ] Load `roster_slots`
@@ -82,12 +87,12 @@ Steps match the build order in `design-doc.md`. Finish a step before starting th
 ## 7. CI
 
 - [x] GitHub Actions: ruff and pytest on every push
-- [ ] Postgres service container (once step 4 exists)
+- [x] Postgres service container (once step 4 exists)
 
 ## 8. Config and secrets
 
-- [ ] Settings from environment variables
-- [ ] `.env.example` committed
+- [x] Settings from environment variables
+- [x] `.env.example` committed
 
 ## 9. Logging
 
@@ -96,38 +101,47 @@ Steps match the build order in `design-doc.md`. Finish a step before starting th
 
 ## 10. Deploy
 
+`Dockerfile` and `.dockerignore` are written and the image is verified;
+the hosting steps below are not done.
+
+
 - [ ] Postgres on Neon
 - [ ] API on Render or Fly.io
 - [ ] Live URL in README
 
-## 11. Scheduled sync
+## 11. Scheduled sync - cut
+
+Not built. The data is historical; a manual `POST /sync` is enough.
+
 
 - [ ] One endpoint or CLI command a scheduler can trigger
 
 ## 12. Insight queries
 
-- [ ] Most points against
-- [ ] Unluckiest team: actual wins vs. all-play expected wins
-- [ ] Biggest blowouts and closest games
-- [ ] Best and worst seasons
+- [x] Most points against
+- [x] Unluckiest team: actual wins vs. all-play expected wins
+- [x] Biggest blowouts and closest games
+- [x] Best and worst seasons
 
 ## 13. Ask endpoint
 
-- [ ] Tool definitions for the `queries/` functions
-- [ ] `POST /leagues/{league_id}/ask`: tool-calling loop, max 5 calls
-- [ ] Reject answers with numbers not in the tool results
-- [ ] Response lists the tools called
+- [x] Tool definitions for the `queries/` functions
+- [x] `POST /leagues/{league_id}/ask`: tool-calling loop, max 5 calls
+- [x] Check every number in an answer against the tool results
+      (reports `grounded` / `ungrounded` rather than rejecting, so a wrong
+      answer is visible instead of hidden behind a 500 - see README)
+- [x] Response lists the tools called
 
 ## 14. Evals
 
-- [ ] Fixed questions with answers from the database, in `tests/evals/`
-- [ ] Run on demand with a pytest marker; report a score
+- [x] Fixed questions with answers from the database, in `tests/evals/`
+- [x] Run on demand with a pytest marker; report a score
 
 ## 15. README
 
-- [ ] Real usage metric and eval score
+- [x] Real usage metric and eval score
 
-## Optional
+## Optional - not started
 
 - [ ] Recaps built on the same tools
 - [ ] Make.com delivery to the league chat
