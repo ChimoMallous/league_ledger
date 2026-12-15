@@ -7,8 +7,10 @@ from psycopg.rows import dict_row
 SIDES = """
 with sides as (
     select m.season, m.week, m.playoff_tier,
-           s.team_id, t.name as team, s.score::float as score,
-           s.opponent_id, o.name as opponent, s.opponent_score::float as opponent_score,
+           s.team_id, t.name as team, tm.display_name as manager,
+           s.score::float as score,
+           s.opponent_id, o.name as opponent, om.display_name as opponent_manager,
+           s.opponent_score::float as opponent_score,
            (s.score - s.opponent_score)::float as margin
     from matchups m
     cross join lateral (values
@@ -21,6 +23,8 @@ with sides as (
     join teams o on o.league_id = m.league_id
                 and o.season = m.season
                 and o.team_id = s.opponent_id
+    left join members tm on tm.league_id = m.league_id and tm.member_id = t.member_id
+    left join members om on om.league_id = m.league_id and om.member_id = o.member_id
     where m.league_id = %(league_id)s
       and m.is_complete
       and (%(season)s::integer is null or m.season = %(season)s)

@@ -45,7 +45,8 @@ def test_standings_finished_season_sorted_by_final_rank(db):
     team1 = next(row for row in rows if row["team_id"] == 1)
     assert team1["final_rank"] == 3
     assert team1["points_for"] == 1638.48
-    assert "member_id" not in team1
+    # Team names are placeholders, so a row has to carry the manager to identify anyone.
+    assert team1["member_id"].startswith("{")
 
 
 def test_standings_in_progress_season_sorted_by_wins_then_points(db):
@@ -153,6 +154,8 @@ def test_champions_one_row_per_finished_season(db):
     assert len(rows) == 1
     assert rows[0]["season"] == 2025
     assert rows[0]["team_id"] == 8
+    assert rows[0]["manager"]
+    assert rows[0]["member_id"].startswith("{")
     assert rows[0]["wins"] == 9
     assert rows[0]["points_for"] == 1584.5
 
@@ -189,6 +192,7 @@ def test_records_report_the_winning_side_of_a_margin(db):
     blowout = found["biggest_blowout"]
     assert blowout["score"] > blowout["opponent_score"]
     assert blowout["team"] and blowout["opponent"]
+    assert blowout["manager"] and blowout["opponent_manager"]
     assert blowout["week"] == 7
 
     close = found["closest_game"]
@@ -375,6 +379,8 @@ def test_luck_is_the_gap_between_real_and_expected_wins(db):
     assert rows["member-1"]["luck"] == 0.0
     # Second best score, but drew the third best as an opponent.
     assert rows["member-2"]["luck"] == 0.33
+    assert rows["member-2"]["points_for"] == 90.0
+    assert rows["member-2"]["points_against"] == 80.0
     assert rows["member-3"]["luck"] == -0.33
     assert rows["member-4"]["luck"] == 0.0
 

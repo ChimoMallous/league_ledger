@@ -43,6 +43,8 @@ select r.member_id, m.display_name as manager,
        sum(r.drew) as all_play_ties,
        round(sum((r.beat + r.drew / 2.0) / nullif(r.opponents, 0)), 2)::float
            as expected_wins,
+       sum(r.score)::float as points_for,
+       sum(r.opponent_score)::float as points_against,
        round(
            count(*) filter (where r.score > r.opponent_score)
            + count(*) filter (where r.score = r.opponent_score) / 2.0
