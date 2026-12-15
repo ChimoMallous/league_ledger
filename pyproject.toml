@@ -1,7 +1,7 @@
 [project]
 name = "league-ledger"
 version = "0.1.0"
-description = "Add your description here"
+description = "A FastAPI service that syncs an ESPN fantasy football league into Postgres and answers questions about it with a grounded, measured AI analyst"
 readme = "README.md"
 authors = [
     { name = "Efthimios", email = "emallous@usf.edu" }
