@@ -1,0 +1,14 @@
+# Secrets. Never let a real key reach an image layer.
+.env
+
+# Host virtualenv: wrong platform, and would balloon the image.
+.venv/
+
+# Not needed at runtime.
+.git/
+.github/
+.pytest_cache/
+.ruff_cache/
+__pycache__/
+*.py[oc]
+scratch/
