@@ -17,3 +17,5 @@ wheels/
 
 # Secrets
 .env
+# Scratch probes
+scratch/
