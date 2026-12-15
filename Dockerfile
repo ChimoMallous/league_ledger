@@ -3,8 +3,9 @@
 FROM python:3.14-slim
 
 # uv ships as a static binary; copying it from the official image is the
-# documented install and avoids a pip bootstrap.
-COPY --from=ghcr.io/astral-sh/uv:latest /uv /uvx /bin/
+# documented install. Pinned to match the uv_build range in pyproject.toml, so
+# the image builds with the same toolchain as a local uv sync.
+COPY --from=ghcr.io/astral-sh/uv:0.12.17 /uv /uvx /bin/
 
 # UV_FROZEN makes the build fail rather than silently resolve new versions if
 # uv.lock and pyproject.toml ever disagree.
