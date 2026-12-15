@@ -6,7 +6,10 @@ import psycopg
 from fastapi import Depends, FastAPI, HTTPException
 from fastapi.responses import JSONResponse
 from psycopg_pool import PoolTimeout
+from pydantic import BaseModel, Field
 
+from league_ledger.ai.ask import NoAnswer, TooManyToolCalls, ask
+from league_ledger.ai.gemini import GeminiError
 from league_ledger.db import pool
 from league_ledger.espn.client import ESPNUnavailable, LeagueIsPrivate, LeagueNotFound
 from league_ledger.queries.champions import get_champions
@@ -30,6 +33,10 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(title="League Ledger", lifespan=lifespan)
+
+
+class Question(BaseModel):
+    question: str = Field(min_length=3, max_length=500)
 
 
 def db() -> Iterator[psycopg.Connection]:
@@ -156,3 +163,14 @@ def best_seasons(
             status_code=404, detail=f"No seasons for league {league_id}"
         )
     return rows
+
+
+@app.post("/leagues/{league_id}/ask")
+def ask_league(league_id: int, body: Question, conn: Db) -> dict:
+    """Answer a question using only the query tools, and report which ones were used."""
+    try:
+        return ask(conn, league_id, body.question)
+    except TooManyToolCalls as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except (GeminiError, NoAnswer) as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc

@@ -300,3 +300,47 @@ def test_best_seasons_404_when_no_seasons(monkeypatch):
     )
 
     assert client.get("/leagues/2127/best-seasons").status_code == 404
+
+
+def test_ask_returns_the_answer_and_the_tools_used(monkeypatch):
+    result = {"question": "q", "answer": "a", "tool_calls": [], "model": "flash-lite"}
+    calls = []
+
+    def fake_ask(conn, league_id, question):
+        calls.append((league_id, question))
+        return result
+
+    monkeypatch.setattr(main, "ask", fake_ask)
+
+    response = client.post("/leagues/2127/ask", json={"question": "Who is unluckiest?"})
+
+    assert response.status_code == 200
+    assert response.json() == result
+    assert calls == [(2127, "Who is unluckiest?")]
+
+
+def test_ask_rejects_an_empty_question():
+    assert client.post("/leagues/2127/ask", json={"question": ""}).status_code == 422
+
+
+def test_ask_rejects_a_missing_question():
+    assert client.post("/leagues/2127/ask", json={}).status_code == 422
+
+
+@pytest.mark.parametrize(
+    ("error", "status_code"),
+    [
+        (main.TooManyToolCalls("too many"), 422),
+        (main.GeminiError("rate limited"), 502),
+        (main.NoAnswer("no candidate"), 502),
+    ],
+)
+def test_ask_maps_failures_to_status_codes(monkeypatch, error, status_code):
+    def fake_ask(conn, league_id, question):
+        raise error
+
+    monkeypatch.setattr(main, "ask", fake_ask)
+
+    response = client.post("/leagues/2127/ask", json={"question": "Who won?"})
+
+    assert response.status_code == status_code
