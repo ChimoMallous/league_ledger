@@ -76,7 +76,6 @@ Steps match the build order in `design-doc.md`. Finish a step before starting th
 Not built. Weekly `mRoster` fetches multiply sync cost, and nothing
 downstream needed bench points.
 
-
 - [ ] Fetch `mRoster` per week
 - [ ] Load `roster_slots`
 - [ ] Add the bench points endpoint
@@ -94,16 +93,21 @@ downstream needed bench points.
 - [x] Settings from environment variables
 - [x] `.env.example` committed
 
-## 9. Logging
+## 9. Logging - cut
+
+Not built. uvicorn already logs every request, and `sync_league` returns its
+failed seasons to the caller. Structured logging was here to serve the
+scheduled sync in step 11; that was cut, and this went with it.
+`src/` is free of `print` either way.
 
 - [ ] `logging` set up, no `print` in `src/`
 - [ ] Failed seasons logged with the reason
 
-## 10. Deploy
+## 10. Deploy - cut
 
-`Dockerfile` and `.dockerignore` are written and the image is verified;
-the hosting steps below are not done.
-
+`Dockerfile` and `.dockerignore` are written and the image is verified, so the
+service is deployable. Hosting it was not worth the cost: an API docs page is a
+weak demo next to the README, and a link that rots is worse than no link.
 
 - [ ] Postgres on Neon
 - [ ] API on Render or Fly.io
@@ -112,7 +116,6 @@ the hosting steps below are not done.
 ## 11. Scheduled sync - cut
 
 Not built. The data is historical; a manual `POST /sync` is enough.
-
 
 - [ ] One endpoint or CLI command a scheduler can trigger
 
