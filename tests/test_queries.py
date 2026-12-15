@@ -8,9 +8,11 @@ from league_ledger.load import save_league, save_matchups, save_members, save_te
 from league_ledger.queries.champions import get_champions
 from league_ledger.queries.head_to_head import get_head_to_head
 from league_ledger.queries.leagues import get_league
+from league_ledger.queries.luck import get_luck
 from league_ledger.queries.matchups import get_matchups
-from league_ledger.queries.records import get_records
+from league_ledger.queries.records import get_best_seasons, get_records
 from league_ledger.queries.standings import get_standings
+from league_ledger.queries.streaks import get_streaks
 
 FIXTURES = Path(__file__).parent / "fixtures"
 TEAM_FIXTURE = FIXTURES / "2025_mTeam.json"
@@ -325,3 +327,214 @@ def test_league_summary_counts_seasons_and_games(db):
 
 def test_league_summary_unsynced_league_returns_none(db):
     assert get_league(db, TEST_LEAGUE_ID) is None
+
+
+def load_four_managers_one_week(db):
+    """Scores 100, 90, 80, 70. Team 1 plays team 4, team 2 plays team 3.
+
+    All-play wins are 3, 2, 1, 0, so expected wins are 1.0, 0.67, 0.33, 0.0. Teams 1
+    and 2 won their real game, so team 2 banked a third of a win it did not earn and
+    team 3 lost one it did.
+    """
+    save_members(
+        db,
+        TEST_LEAGUE_ID,
+        [
+            {"member_id": f"member-{i}", "display_name": f"Manager {i}"}
+            for i in range(1, 5)
+        ],
+    )
+    save_teams(
+        db, TEST_LEAGUE_ID, [team(i, wins=0, points_for=0.0) for i in range(1, 5)]
+    )
+    save_matchups(
+        db,
+        TEST_LEAGUE_ID,
+        [game(1, 1, 4, 100.0, 70.0), game(1, 2, 3, 90.0, 80.0)],
+    )
+
+
+def test_luck_expected_wins_come_from_all_play(db):
+    load_four_managers_one_week(db)
+
+    rows = {row["member_id"]: row for row in get_luck(db, TEST_LEAGUE_ID)}
+
+    assert [rows[f"member-{i}"]["all_play_wins"] for i in (1, 2, 3, 4)] == [3, 2, 1, 0]
+    assert rows["member-1"]["expected_wins"] == 1.0
+    assert rows["member-2"]["expected_wins"] == 0.67
+    assert rows["member-3"]["expected_wins"] == 0.33
+    assert rows["member-4"]["expected_wins"] == 0.0
+
+
+def test_luck_is_the_gap_between_real_and_expected_wins(db):
+    load_four_managers_one_week(db)
+
+    rows = {row["member_id"]: row for row in get_luck(db, TEST_LEAGUE_ID)}
+
+    # Beat everyone and won: deserved it.
+    assert rows["member-1"]["luck"] == 0.0
+    # Second best score, but drew the third best as an opponent.
+    assert rows["member-2"]["luck"] == 0.33
+    assert rows["member-3"]["luck"] == -0.33
+    assert rows["member-4"]["luck"] == 0.0
+
+
+def test_luck_sums_to_zero_across_the_league(db):
+    """The invariant. Every game one manager wins is a game another loses, so the
+    column has to cancel out. Rounding leaves at most a cent per manager."""
+    load_2025(db)
+
+    rows = get_luck(db, TEST_LEAGUE_ID)
+
+    assert len(rows) == 10
+    assert abs(sum(row["luck"] for row in rows)) < 0.05
+
+
+def test_luck_ignores_playoff_games(db):
+    load_four_managers_one_week(db)
+    save_matchups(
+        db,
+        TEST_LEAGUE_ID,
+        [{**game(2, 1, 2, 200.0, 10.0), "playoff_tier": "WINNERS_BRACKET"}],
+    )
+
+    rows = {row["member_id"]: row for row in get_luck(db, TEST_LEAGUE_ID)}
+
+    assert rows["member-1"]["games"] == 1
+    assert rows["member-1"]["luck"] == 0.0
+
+
+def test_luck_counts_a_tie_as_half_a_win(db):
+    load_three_managers(db)
+
+    rows = {row["member_id"]: row for row in get_luck(db, TEST_LEAGUE_ID)}
+
+    # Week 3 was 105.0 against 105.0.
+    assert rows["member-2"]["ties"] == 1
+    assert rows["member-3"]["ties"] == 1
+    assert abs(sum(row["luck"] for row in rows.values())) < 0.05
+
+
+def test_luck_filtered_to_one_season(db):
+    load_2025(db)
+
+    assert get_luck(db, TEST_LEAGUE_ID, season=1999) == []
+    assert len(get_luck(db, TEST_LEAGUE_ID, season=2025)) == 10
+
+
+def load_streak_games(db):
+    """Manager 1 wins the last two games of 2025 and the first two of 2026, then loses.
+
+    The run crosses a season boundary on purpose: that is where taking min(season) and
+    min(week) separately reports a span that never happened.
+    """
+    save_members(
+        db,
+        TEST_LEAGUE_ID,
+        [{"member_id": f"member-{i}", "display_name": f"Manager {i}"} for i in (1, 2)],
+    )
+    save_teams(
+        db,
+        TEST_LEAGUE_ID,
+        [
+            {**team(i, wins=2, points_for=500.0), "season": season}
+            for season in (2025, 2026)
+            for i in (1, 2)
+        ],
+    )
+    save_matchups(
+        db,
+        TEST_LEAGUE_ID,
+        [
+            {**game(16, 1, 2, 120.0, 100.0), "season": 2025},
+            {**game(17, 1, 2, 120.0, 100.0), "season": 2025},
+            game(1, 1, 2, 120.0, 100.0),
+            game(2, 1, 2, 120.0, 100.0),
+            game(3, 1, 2, 100.0, 120.0),
+        ],
+    )
+
+
+def test_streaks_span_seasons(db):
+    load_streak_games(db)
+
+    rows = {row["member_id"]: row for row in get_streaks(db, TEST_LEAGUE_ID)}
+
+    winner = rows["member-1"]
+    assert winner["longest_win_streak"] == 4
+    assert winner["win_streak_started"] == "2025 w16"
+    assert winner["win_streak_ended"] == "2026 w2"
+    assert winner["longest_loss_streak"] == 1
+
+
+def test_streaks_are_mirrored_for_the_opponent(db):
+    load_streak_games(db)
+
+    loser = next(
+        row for row in get_streaks(db, TEST_LEAGUE_ID) if row["member_id"] == "member-2"
+    )
+
+    assert loser["longest_loss_streak"] == 4
+    assert loser["loss_streak_started"] == "2025 w16"
+    assert loser["loss_streak_ended"] == "2026 w2"
+
+
+def test_streaks_are_broken_by_a_tie(db):
+    load_streak_games(db)
+    save_matchups(db, TEST_LEAGUE_ID, [game(1, 1, 2, 110.0, 110.0)])
+
+    winner = next(
+        row for row in get_streaks(db, TEST_LEAGUE_ID) if row["member_id"] == "member-1"
+    )
+
+    # The tie replaces the 2026 week 1 win, leaving 2025 w16 to w17 and 2026 w2 alone.
+    assert winner["longest_win_streak"] == 2
+    assert winner["win_streak_ended"] == "2025 w17"
+
+
+def test_streaks_unsynced_league_returns_empty_list(db):
+    assert get_streaks(db, TEST_LEAGUE_ID) == []
+
+
+def test_best_seasons_ranked_by_points_per_game(db):
+    load_2025(db)
+
+    rows = get_best_seasons(db, TEST_LEAGUE_ID)
+
+    assert len(rows) == 10
+    ppg = [row["points_per_game"] for row in rows]
+    assert ppg == sorted(ppg, reverse=True)
+    assert rows[0]["points_per_game"] == max(ppg)
+
+
+def test_best_seasons_worst_reverses_the_order(db):
+    load_2025(db)
+
+    best = get_best_seasons(db, TEST_LEAGUE_ID)
+    worst = get_best_seasons(db, TEST_LEAGUE_ID, worst=True)
+
+    assert best[0]["team_id"] == worst[-1]["team_id"]
+    assert worst[0]["points_per_game"] < best[0]["points_per_game"]
+
+
+def test_best_seasons_respects_limit(db):
+    load_2025(db)
+
+    assert len(get_best_seasons(db, TEST_LEAGUE_ID, limit=3)) == 3
+
+
+def test_best_seasons_compares_a_short_season_fairly(db):
+    """Per game, not total, so a half finished season is not automatically worst."""
+    save_teams(
+        db,
+        TEST_LEAGUE_ID,
+        [
+            {**team(1, wins=2, points_for=300.0), "losses": 1},  # 3 games, 100.0 ppg
+            {**team(2, wins=8, points_for=700.0), "losses": 6},  # 14 games, 50.0 ppg
+        ],
+    )
+
+    rows = get_best_seasons(db, TEST_LEAGUE_ID)
+
+    assert [row["team_id"] for row in rows] == [1, 2]
+    assert rows[0]["points_per_game"] == 100.0

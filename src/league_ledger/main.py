@@ -12,9 +12,11 @@ from league_ledger.espn.client import ESPNUnavailable, LeagueIsPrivate, LeagueNo
 from league_ledger.queries.champions import get_champions
 from league_ledger.queries.head_to_head import get_head_to_head
 from league_ledger.queries.leagues import get_league
+from league_ledger.queries.luck import get_luck
 from league_ledger.queries.matchups import get_matchups
-from league_ledger.queries.records import get_records
+from league_ledger.queries.records import get_best_seasons, get_records
 from league_ledger.queries.standings import get_standings
+from league_ledger.queries.streaks import get_streaks
 from league_ledger.services.sync import sync_league
 
 CURRENT_SEASON = 2026
@@ -120,5 +122,37 @@ def matchups(
     if not rows:
         raise HTTPException(
             status_code=404, detail=f"No matchups for league {league_id} in {season}"
+        )
+    return rows
+
+
+@app.get("/leagues/{league_id}/luck")
+def luck(league_id: int, conn: Db, season: int | None = None) -> list[dict]:
+    rows = get_luck(conn, league_id, season)
+    if not rows:
+        raise HTTPException(
+            status_code=404, detail=f"No regular season games for league {league_id}"
+        )
+    return rows
+
+
+@app.get("/leagues/{league_id}/streaks")
+def streaks(league_id: int, conn: Db) -> list[dict]:
+    rows = get_streaks(conn, league_id)
+    if not rows:
+        raise HTTPException(
+            status_code=404, detail=f"No completed games for league {league_id}"
+        )
+    return rows
+
+
+@app.get("/leagues/{league_id}/best-seasons")
+def best_seasons(
+    league_id: int, conn: Db, limit: int = 10, worst: bool = False
+) -> list[dict]:
+    rows = get_best_seasons(conn, league_id, limit, worst)
+    if not rows:
+        raise HTTPException(
+            status_code=404, detail=f"No seasons for league {league_id}"
         )
     return rows

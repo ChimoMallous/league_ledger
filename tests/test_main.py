@@ -239,3 +239,64 @@ def test_head_to_head_404_when_no_games(monkeypatch):
     monkeypatch.setattr(main, "get_head_to_head", lambda conn, league_id, member_id: [])
 
     assert client.get("/leagues/2127/head-to-head").status_code == 404
+
+
+def test_luck_passes_season_filter(monkeypatch):
+    calls = []
+
+    def fake_get_luck(conn, league_id, season):
+        calls.append((league_id, season))
+        return [{"luck": 8.39}]
+
+    monkeypatch.setattr(main, "get_luck", fake_get_luck)
+
+    assert client.get("/leagues/2127/luck").status_code == 200
+    assert client.get("/leagues/2127/luck?season=2025").status_code == 200
+    assert calls == [(2127, None), (2127, 2025)]
+
+
+def test_luck_404_when_no_regular_season_games(monkeypatch):
+    monkeypatch.setattr(main, "get_luck", lambda conn, league_id, season: [])
+
+    assert client.get("/leagues/2127/luck").status_code == 404
+
+
+def test_streaks_returns_rows(monkeypatch):
+    monkeypatch.setattr(
+        main, "get_streaks", lambda conn, league_id: [{"longest_win_streak": 13}]
+    )
+
+    response = client.get("/leagues/2127/streaks")
+
+    assert response.status_code == 200
+    assert response.json() == [{"longest_win_streak": 13}]
+
+
+def test_streaks_404_when_no_games(monkeypatch):
+    monkeypatch.setattr(main, "get_streaks", lambda conn, league_id: [])
+
+    assert client.get("/leagues/2127/streaks").status_code == 404
+
+
+def test_best_seasons_passes_limit_and_worst(monkeypatch):
+    calls = []
+
+    def fake_get_best_seasons(conn, league_id, limit, worst):
+        calls.append((league_id, limit, worst))
+        return [{"season": 2020}]
+
+    monkeypatch.setattr(main, "get_best_seasons", fake_get_best_seasons)
+
+    assert client.get("/leagues/2127/best-seasons").status_code == 200
+    assert (
+        client.get("/leagues/2127/best-seasons?limit=3&worst=true").status_code == 200
+    )
+    assert calls == [(2127, 10, False), (2127, 3, True)]
+
+
+def test_best_seasons_404_when_no_seasons(monkeypatch):
+    monkeypatch.setattr(
+        main, "get_best_seasons", lambda conn, league_id, limit, worst: []
+    )
+
+    assert client.get("/leagues/2127/best-seasons").status_code == 404

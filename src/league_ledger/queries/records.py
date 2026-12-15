@@ -55,3 +55,31 @@ def get_records(
     with conn.cursor(row_factory=dict_row) as cur:
         cur.execute(RECORDS, {"league_id": league_id, "season": season})
         return {row.pop("record"): row for row in cur.fetchall()}
+
+
+# Points per game rather than total, so an in-progress season and a finished one are
+# comparable. {direction} is filled from a boolean, never from user input.
+BEST_SEASONS = """
+select t.season, t.team_id, t.canonical_member_id as member_id,
+       m.display_name as manager,
+       t.wins, t.losses, t.ties, t.final_rank,
+       t.points_for::float as points_for,
+       round(t.points_for / (t.wins + t.losses + t.ties), 2)::float as points_per_game
+from manager_teams t
+left join members m on m.league_id = t.league_id
+                   and m.member_id = t.canonical_member_id
+where t.league_id = %(league_id)s
+  and t.wins + t.losses + t.ties > 0
+order by points_per_game {direction}, t.season
+limit %(limit)s
+"""
+
+
+def get_best_seasons(
+    conn: psycopg.Connection, league_id: int, limit: int = 10, worst: bool = False
+) -> list[dict]:
+    """Team seasons ranked by points per game, best first or worst first."""
+    sql = BEST_SEASONS.format(direction="asc" if worst else "desc")
+    with conn.cursor(row_factory=dict_row) as cur:
+        cur.execute(sql, {"league_id": league_id, "limit": limit})
+        return cur.fetchall()
