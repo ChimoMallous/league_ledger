@@ -17,6 +17,13 @@ dependencies = [
 requires = ["uv_build>=0.12.17,<0.13.0"]
 build-backend = "uv_build"
 
+[tool.pytest.ini_options]
+# Evals cost API quota and need a synced database, so they never run by default.
+# Run them with: uv run --env-file .env pytest -m evals -s
+markers = ["evals: scores /ask against a fixed question set. Needs GEMINI_API_KEY."]
+addopts = "-m 'not evals'"
+
+
 [dependency-groups]
 dev = [
     "pytest>=9.2.0",
