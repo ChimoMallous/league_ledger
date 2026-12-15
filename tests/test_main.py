@@ -1,6 +1,7 @@
 import psycopg
 import pytest
 from fastapi.testclient import TestClient
+from psycopg_pool import PoolTimeout
 
 from league_ledger import main
 from league_ledger.espn.client import ESPNUnavailable, LeagueIsPrivate, LeagueNotFound
@@ -9,18 +10,38 @@ client = TestClient(main.app)
 
 
 class FakeConnection:
-    def __enter__(self):
-        return self
-
-    def __exit__(self, *args):
-        return False
-
     def execute(self, sql):
         return None
 
 
+@pytest.fixture(autouse=True)
+def fake_db():
+    """Hand every route a stand-in connection instead of opening the pool."""
+    main.app.dependency_overrides[main.db] = lambda: FakeConnection()
+    yield
+    main.app.dependency_overrides.clear()
+
+
+class FakePool:
+    """Stands in for the pool in /health, which does not use the dependency."""
+
+    def __init__(self, error=None):
+        self.error = error
+
+    def connection(self, timeout=None):
+        if self.error:
+            raise self.error
+        return self
+
+    def __enter__(self):
+        return FakeConnection()
+
+    def __exit__(self, *args):
+        return False
+
+
 def test_health_ok_when_database_reachable(monkeypatch):
-    monkeypatch.setattr(main, "connect", lambda: FakeConnection())
+    monkeypatch.setattr(main, "pool", FakePool())
 
     response = client.get("/health")
 
@@ -28,11 +49,11 @@ def test_health_ok_when_database_reachable(monkeypatch):
     assert response.json() == {"status": "ok", "database": "ok"}
 
 
-def test_health_503_when_database_unreachable(monkeypatch):
-    def fake_connect():
-        raise psycopg.OperationalError("connection refused")
-
-    monkeypatch.setattr(main, "connect", fake_connect)
+@pytest.mark.parametrize(
+    "error", [psycopg.OperationalError("connection refused"), PoolTimeout("no slot")]
+)
+def test_health_503_when_database_unreachable(monkeypatch, error):
+    monkeypatch.setattr(main, "pool", FakePool(error))
 
     response = client.get("/health")
 
@@ -48,7 +69,6 @@ def test_sync_returns_loaded_and_failed_seasons(monkeypatch):
         calls.append((league_id, current_season))
         return result
 
-    monkeypatch.setattr(main, "connect", lambda: FakeConnection())
     monkeypatch.setattr(main, "sync_league", fake_sync_league)
 
     response = client.post("/leagues/2127/sync")
@@ -73,7 +93,6 @@ def test_sync_maps_espn_errors_to_status_codes(monkeypatch, error, status_code):
     def fake_sync_league(conn, league_id, current_season):
         raise error
 
-    monkeypatch.setattr(main, "connect", lambda: FakeConnection())
     monkeypatch.setattr(main, "sync_league", fake_sync_league)
 
     response = client.post("/leagues/2127/sync")
@@ -96,7 +115,6 @@ def test_standings_returns_rows(monkeypatch):
         calls.append((league_id, season))
         return rows
 
-    monkeypatch.setattr(main, "connect", lambda: FakeConnection())
     monkeypatch.setattr(main, "get_standings", fake_get_standings)
 
     response = client.get("/leagues/2127/seasons/2025/standings")
@@ -107,7 +125,6 @@ def test_standings_returns_rows(monkeypatch):
 
 
 def test_standings_404_when_no_rows(monkeypatch):
-    monkeypatch.setattr(main, "connect", lambda: FakeConnection())
     monkeypatch.setattr(main, "get_standings", lambda conn, league_id, season: [])
 
     response = client.get("/leagues/2127/seasons/1999/standings")
@@ -123,7 +140,6 @@ def test_matchups_passes_week_filter(monkeypatch):
         calls.append((league_id, season, week))
         return [{"week": 3}]
 
-    monkeypatch.setattr(main, "connect", lambda: FakeConnection())
     monkeypatch.setattr(main, "get_matchups", fake_get_matchups)
 
     assert client.get("/leagues/2127/seasons/2025/matchups").status_code == 200
@@ -132,7 +148,6 @@ def test_matchups_passes_week_filter(monkeypatch):
 
 
 def test_matchups_404_when_no_rows(monkeypatch):
-    monkeypatch.setattr(main, "connect", lambda: FakeConnection())
     monkeypatch.setattr(main, "get_matchups", lambda conn, league_id, season, week: [])
 
     response = client.get("/leagues/2127/seasons/2025/matchups?week=99")
@@ -148,7 +163,6 @@ def test_matchups_rejects_non_numeric_week():
 
 def test_champions_returns_rows(monkeypatch):
     rows = [{"season": 2025, "team_id": 8, "name": "Team 8"}]
-    monkeypatch.setattr(main, "connect", lambda: FakeConnection())
     monkeypatch.setattr(main, "get_champions", lambda conn, league_id: rows)
 
     response = client.get("/leagues/2127/champions")
@@ -158,7 +172,6 @@ def test_champions_returns_rows(monkeypatch):
 
 
 def test_champions_404_when_no_finished_seasons(monkeypatch):
-    monkeypatch.setattr(main, "connect", lambda: FakeConnection())
     monkeypatch.setattr(main, "get_champions", lambda conn, league_id: [])
 
     response = client.get("/leagues/2127/champions")
@@ -174,7 +187,6 @@ def test_records_passes_season_filter(monkeypatch):
         calls.append((league_id, season))
         return {"highest_score": {"score": 223.14}}
 
-    monkeypatch.setattr(main, "connect", lambda: FakeConnection())
     monkeypatch.setattr(main, "get_records", fake_get_records)
 
     assert client.get("/leagues/2127/records").status_code == 200
@@ -183,7 +195,6 @@ def test_records_passes_season_filter(monkeypatch):
 
 
 def test_records_404_when_no_completed_games(monkeypatch):
-    monkeypatch.setattr(main, "connect", lambda: FakeConnection())
     monkeypatch.setattr(main, "get_records", lambda conn, league_id, season: {})
 
     response = client.get("/leagues/2127/records")
@@ -193,7 +204,6 @@ def test_records_404_when_no_completed_games(monkeypatch):
 
 def test_league_returns_summary(monkeypatch):
     summary = {"league_id": 2127, "name": "League of Clutch", "members": []}
-    monkeypatch.setattr(main, "connect", lambda: FakeConnection())
     monkeypatch.setattr(main, "get_league", lambda conn, league_id: summary)
 
     response = client.get("/leagues/2127")
@@ -203,7 +213,6 @@ def test_league_returns_summary(monkeypatch):
 
 
 def test_league_404_when_not_synced(monkeypatch):
-    monkeypatch.setattr(main, "connect", lambda: FakeConnection())
     monkeypatch.setattr(main, "get_league", lambda conn, league_id: None)
 
     response = client.get("/leagues/2127")
@@ -219,7 +228,6 @@ def test_head_to_head_passes_member_filter(monkeypatch):
         calls.append((league_id, member_id))
         return [{"wins": 13}]
 
-    monkeypatch.setattr(main, "connect", lambda: FakeConnection())
     monkeypatch.setattr(main, "get_head_to_head", fake_get_head_to_head)
 
     assert client.get("/leagues/2127/head-to-head").status_code == 200
@@ -228,7 +236,6 @@ def test_head_to_head_passes_member_filter(monkeypatch):
 
 
 def test_head_to_head_404_when_no_games(monkeypatch):
-    monkeypatch.setattr(main, "connect", lambda: FakeConnection())
     monkeypatch.setattr(main, "get_head_to_head", lambda conn, league_id, member_id: [])
 
     assert client.get("/leagues/2127/head-to-head").status_code == 404

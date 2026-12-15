@@ -1,3 +1,17 @@
+def scrub_team_names(data: dict) -> dict:
+    """Replace team names in place, before anything stores them.
+
+    The league this reads is a stranger's and the service is public. Their team names
+    are theirs, some are offensive, and none are needed: a manager's identity lives in
+    `members.display_name`, which is stable across seasons where a team name is not.
+    Done here rather than in `parse_teams` so the raw payload is scrubbed as well.
+    """
+    for team in data.get("teams", []):
+        team["name"] = f"Team {team['id']}"
+        team["abbrev"] = f"T{team['id']}"
+    return data
+
+
 def parse_teams(data: dict) -> list[dict]:
     rows = []
     for team in data["teams"]:

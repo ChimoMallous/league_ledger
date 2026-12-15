@@ -1,7 +1,12 @@
 import psycopg
 
 from league_ledger.espn.client import ESPNError, fetch_season
-from league_ledger.espn.parse import parse_matchups, parse_members, parse_teams
+from league_ledger.espn.parse import (
+    parse_matchups,
+    parse_members,
+    parse_teams,
+    scrub_team_names,
+)
 from league_ledger.load import (
     save_league,
     save_matchups,
@@ -16,6 +21,7 @@ VIEWS = ["mTeam", "mMatchupScore", "mSettings"]
 def save_season(
     conn: psycopg.Connection, league_id: int, season: int, payload: dict
 ) -> None:
+    scrub_team_names(payload)
     save_raw_payload(conn, league_id, season, ",".join(VIEWS), payload)
     save_members(conn, league_id, parse_members(payload))
     save_teams(conn, league_id, parse_teams(payload))

@@ -3,7 +3,12 @@ from pathlib import Path
 
 import pytest
 
-from league_ledger.espn.parse import parse_matchups, parse_members, parse_teams
+from league_ledger.espn.parse import (
+    parse_matchups,
+    parse_members,
+    parse_teams,
+    scrub_team_names,
+)
 
 TEAM_FIXTURE = Path(__file__).parent / "fixtures" / "2025_mTeam.json"
 MATCHUP_FIXTURE = Path(__file__).parent / "fixtures" / "2025_mMatchupScore.json"
@@ -101,3 +106,16 @@ def test_parse_members_drops_real_names():
     rows = parse_members(data)
 
     assert not any("firstName" in row or "lastName" in row for row in rows)
+
+
+def test_scrub_team_names_replaces_name_and_abbrev():
+    data = {"teams": [{"id": 7, "name": "Serial Trade Rapist", "abbrev": "STR"}]}
+
+    scrubbed = scrub_team_names(data)
+
+    assert scrubbed["teams"][0]["name"] == "Team 7"
+    assert scrubbed["teams"][0]["abbrev"] == "T7"
+
+
+def test_scrub_team_names_tolerates_a_view_without_teams():
+    assert scrub_team_names({"seasonId": 2025}) == {"seasonId": 2025}

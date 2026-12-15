@@ -1,8 +1,13 @@
-import psycopg
-from fastapi import FastAPI, HTTPException
-from fastapi.responses import JSONResponse
+from collections.abc import Iterator
+from contextlib import asynccontextmanager
+from typing import Annotated
 
-from league_ledger.db import connect
+import psycopg
+from fastapi import Depends, FastAPI, HTTPException
+from fastapi.responses import JSONResponse
+from psycopg_pool import PoolTimeout
+
+from league_ledger.db import pool
 from league_ledger.espn.client import ESPNUnavailable, LeagueIsPrivate, LeagueNotFound
 from league_ledger.queries.champions import get_champions
 from league_ledger.queries.head_to_head import get_head_to_head
@@ -14,15 +19,31 @@ from league_ledger.services.sync import sync_league
 
 CURRENT_SEASON = 2026
 
-app = FastAPI(title="League Ledger")
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    pool.open()
+    yield
+    pool.close()
+
+
+app = FastAPI(title="League Ledger", lifespan=lifespan)
+
+
+def db() -> Iterator[psycopg.Connection]:
+    with pool.connection() as conn:
+        yield conn
+
+
+Db = Annotated[psycopg.Connection, Depends(db)]
 
 
 @app.get("/health")
 def health():
     try:
-        with connect() as conn:
+        with pool.connection(timeout=5) as conn:
             conn.execute("select 1")
-    except psycopg.OperationalError:
+    except psycopg.OperationalError, PoolTimeout:
         return JSONResponse(
             status_code=503, content={"status": "error", "database": "unavailable"}
         )
@@ -30,10 +51,9 @@ def health():
 
 
 @app.post("/leagues/{league_id}/sync")
-def sync(league_id: int) -> dict:
+def sync(league_id: int, conn: Db) -> dict:
     try:
-        with connect() as conn:
-            return sync_league(conn, league_id, CURRENT_SEASON)
+        return sync_league(conn, league_id, CURRENT_SEASON)
     except LeagueNotFound as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
     except LeagueIsPrivate as exc:
@@ -42,32 +62,19 @@ def sync(league_id: int) -> dict:
         raise HTTPException(status_code=502, detail=str(exc)) from exc
 
 
-@app.get("/leagues/{league_id}/seasons/{season}/standings")
-def standings(league_id: int, season: int) -> list[dict]:
-    with connect() as conn:
-        rows = get_standings(conn, league_id, season)
-    if not rows:
+@app.get("/leagues/{league_id}")
+def league(league_id: int, conn: Db) -> dict:
+    found = get_league(conn, league_id)
+    if found is None:
         raise HTTPException(
-            status_code=404, detail=f"No standings for league {league_id} in {season}"
+            status_code=404, detail=f"League {league_id} has not been synced"
         )
-    return rows
-
-
-@app.get("/leagues/{league_id}/seasons/{season}/matchups")
-def matchups(league_id: int, season: int, week: int | None = None) -> list[dict]:
-    with connect() as conn:
-        rows = get_matchups(conn, league_id, season, week)
-    if not rows:
-        raise HTTPException(
-            status_code=404, detail=f"No matchups for league {league_id} in {season}"
-        )
-    return rows
+    return found
 
 
 @app.get("/leagues/{league_id}/champions")
-def champions(league_id: int) -> list[dict]:
-    with connect() as conn:
-        rows = get_champions(conn, league_id)
+def champions(league_id: int, conn: Db) -> list[dict]:
+    rows = get_champions(conn, league_id)
     if not rows:
         raise HTTPException(
             status_code=404, detail=f"No finished seasons for league {league_id}"
@@ -76,9 +83,8 @@ def champions(league_id: int) -> list[dict]:
 
 
 @app.get("/leagues/{league_id}/records")
-def records(league_id: int, season: int | None = None) -> dict:
-    with connect() as conn:
-        found = get_records(conn, league_id, season)
+def records(league_id: int, conn: Db, season: int | None = None) -> dict:
+    found = get_records(conn, league_id, season)
     if not found:
         raise HTTPException(
             status_code=404, detail=f"No completed games for league {league_id}"
@@ -86,23 +92,33 @@ def records(league_id: int, season: int | None = None) -> dict:
     return found
 
 
-@app.get("/leagues/{league_id}")
-def league(league_id: int) -> dict:
-    with connect() as conn:
-        found = get_league(conn, league_id)
-    if found is None:
-        raise HTTPException(
-            status_code=404, detail=f"League {league_id} has not been synced"
-        )
-    return found
-
-
 @app.get("/leagues/{league_id}/head-to-head")
-def head_to_head(league_id: int, member_id: str | None = None) -> list[dict]:
-    with connect() as conn:
-        rows = get_head_to_head(conn, league_id, member_id)
+def head_to_head(league_id: int, conn: Db, member_id: str | None = None) -> list[dict]:
+    rows = get_head_to_head(conn, league_id, member_id)
     if not rows:
         raise HTTPException(
             status_code=404, detail=f"No completed games for league {league_id}"
+        )
+    return rows
+
+
+@app.get("/leagues/{league_id}/seasons/{season}/standings")
+def standings(league_id: int, season: int, conn: Db) -> list[dict]:
+    rows = get_standings(conn, league_id, season)
+    if not rows:
+        raise HTTPException(
+            status_code=404, detail=f"No standings for league {league_id} in {season}"
+        )
+    return rows
+
+
+@app.get("/leagues/{league_id}/seasons/{season}/matchups")
+def matchups(
+    league_id: int, season: int, conn: Db, week: int | None = None
+) -> list[dict]:
+    rows = get_matchups(conn, league_id, season, week)
+    if not rows:
+        raise HTTPException(
+            status_code=404, detail=f"No matchups for league {league_id} in {season}"
         )
     return rows
