@@ -3,7 +3,7 @@ from contextlib import asynccontextmanager
 from typing import Annotated
 
 import psycopg
-from fastapi import Depends, FastAPI, HTTPException
+from fastapi import Depends, FastAPI, Header, HTTPException
 from fastapi.responses import JSONResponse
 from psycopg_pool import PoolTimeout
 from pydantic import BaseModel, Field
@@ -46,6 +46,11 @@ def db() -> Iterator[psycopg.Connection]:
 
 Db = Annotated[psycopg.Connection, Depends(db)]
 
+# Private leagues need the browser cookies. They are forwarded to ESPN and
+# nothing else: never stored, never written to the raw payload.
+EspnS2 = Annotated[str | None, Header(alias="X-ESPN-S2")]
+Swid = Annotated[str | None, Header(alias="X-ESPN-SWID")]
+
 
 @app.get("/health")
 def health():
@@ -60,9 +65,11 @@ def health():
 
 
 @app.post("/leagues/{league_id}/sync")
-def sync(league_id: int, conn: Db) -> dict:
+def sync(league_id: int, conn: Db, espn_s2: EspnS2 = None, swid: Swid = None) -> dict:
+    """Load a league. Public leagues need no headers; private ones need both."""
+    cookies = {"espn_s2": espn_s2, "SWID": swid} if espn_s2 and swid else None
     try:
-        return sync_league(conn, league_id, CURRENT_SEASON)
+        return sync_league(conn, league_id, CURRENT_SEASON, cookies)
     except LeagueNotFound as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
     except LeagueIsPrivate as exc:

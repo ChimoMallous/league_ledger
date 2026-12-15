@@ -65,8 +65,8 @@ def test_sync_returns_loaded_and_failed_seasons(monkeypatch):
     result = {"loaded": [2024, 2025], "failed": {2018: "LeagueIsPrivate"}}
     calls = []
 
-    def fake_sync_league(conn, league_id, current_season):
-        calls.append((league_id, current_season))
+    def fake_sync_league(conn, league_id, current_season, cookies):
+        calls.append((league_id, current_season, cookies))
         return result
 
     monkeypatch.setattr(main, "sync_league", fake_sync_league)
@@ -78,7 +78,7 @@ def test_sync_returns_loaded_and_failed_seasons(monkeypatch):
         "loaded": [2024, 2025],
         "failed": {"2018": "LeagueIsPrivate"},
     }
-    assert calls == [(2127, main.CURRENT_SEASON)]
+    assert calls == [(2127, main.CURRENT_SEASON, None)]
 
 
 @pytest.mark.parametrize(
@@ -90,7 +90,7 @@ def test_sync_returns_loaded_and_failed_seasons(monkeypatch):
     ],
 )
 def test_sync_maps_espn_errors_to_status_codes(monkeypatch, error, status_code):
-    def fake_sync_league(conn, league_id, current_season):
+    def fake_sync_league(conn, league_id, current_season, cookies):
         raise error
 
     monkeypatch.setattr(main, "sync_league", fake_sync_league)
@@ -99,6 +99,57 @@ def test_sync_maps_espn_errors_to_status_codes(monkeypatch, error, status_code):
 
     assert response.status_code == status_code
     assert response.json() == {"detail": str(error)}
+
+
+def test_sync_forwards_espn_cookies(monkeypatch):
+    calls = []
+
+    def fake_sync_league(conn, league_id, current_season, cookies):
+        calls.append(cookies)
+        return {"loaded": [2025], "failed": {}}
+
+    monkeypatch.setattr(main, "sync_league", fake_sync_league)
+
+    client.post(
+        "/leagues/2127/sync",
+        headers={"X-ESPN-S2": "cookie-value", "X-ESPN-SWID": "{swid}"},
+    )
+
+    assert calls == [{"espn_s2": "cookie-value", "SWID": "{swid}"}]
+
+
+@pytest.mark.parametrize(
+    "headers",
+    [{}, {"X-ESPN-S2": "only-one"}, {"X-ESPN-SWID": "{only-one}"}],
+)
+def test_sync_sends_no_cookies_unless_both_are_given(monkeypatch, headers):
+    calls = []
+
+    def fake_sync_league(conn, league_id, current_season, cookies):
+        calls.append(cookies)
+        return {"loaded": [], "failed": {}}
+
+    monkeypatch.setattr(main, "sync_league", fake_sync_league)
+
+    client.post("/leagues/2127/sync", headers=headers)
+
+    assert calls == [None]
+
+
+def test_sync_does_not_store_cookies_in_the_response(monkeypatch):
+    """A leaked cookie in a response body would end up in logs and screenshots."""
+
+    def fake_sync_league(conn, league_id, current_season, cookies):
+        return {"loaded": [2025], "failed": {}}
+
+    monkeypatch.setattr(main, "sync_league", fake_sync_league)
+
+    response = client.post(
+        "/leagues/2127/sync",
+        headers={"X-ESPN-S2": "secret", "X-ESPN-SWID": "{swid}"},
+    )
+
+    assert "secret" not in response.text
 
 
 def test_sync_rejects_non_numeric_league_id():

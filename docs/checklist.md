@@ -66,8 +66,7 @@ Steps match the build order in `design-doc.md`. Finish a step before starting th
 - [x] Records
 - [x] Head-to-head
 - [x] Merge duplicate accounts so one person isn't split across seasons
-- [ ] Private leagues: `X-ESPN-S2` and `X-ESPN-SWID` headers on `POST /sync`, never stored or logged
-      (cut: the league used for development is public)
+- [x] Private leagues: `X-ESPN-S2` and `X-ESPN-SWID` headers on `POST /sync`, never stored or logged
 
 **Done when:** a league can be synced from an empty database and read back.
 

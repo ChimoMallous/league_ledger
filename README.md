@@ -99,6 +99,28 @@ curl -X POST localhost:8000/leagues/2127/ask \
   -d '{"question": "Who is the unluckiest manager of all time?"}'
 ```
 
+### Private leagues
+
+Public leagues need nothing. A private one needs the two cookies your browser already
+holds, sent as headers:
+
+```sh
+curl -X POST localhost:8000/leagues/<league_id>/sync \
+  -H 'X-ESPN-S2: <espn_s2 value>' \
+  -H 'X-ESPN-SWID: {<SWID value>}'
+```
+
+To find them: sign in at fantasy.espn.com, open DevTools with F12, then
+**Application -> Cookies -> https://fantasy.espn.com**. Copy `espn_s2` and `SWID`.
+`SWID` includes its curly braces.
+
+Both are required. Sending one is treated as sending neither, so a typo fails loudly
+with a 401 instead of silently syncing nothing.
+
+The cookies are forwarded to ESPN and used nowhere else: not stored, not logged, and not
+written to the raw payload. They are session credentials for your whole ESPN account, so
+treat them like a password and do not paste them into a shared terminal.
+
 ```json
 {
   "answer": "The unluckiest manager of all time is DJRogers850 with a luck rating of -7.78. They finished with 42 wins despite an expected 49.78 wins across 116 games.",
@@ -189,7 +211,7 @@ model asks for a different league and still gets the right one.
 ## Tests
 
 ```sh
-uv run pytest                              # 148 tests, no network, no API key
+uv run pytest                              # 153 tests, no network, no API key
 uv run --env-file .env pytest -m evals -s  # scores /ask, takes about 3 minutes
 ```
 
