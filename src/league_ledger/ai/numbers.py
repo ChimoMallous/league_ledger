@@ -49,3 +49,31 @@ def mentions(text: str, value) -> bool:
         if re.search(rf"(?<![\d.,]){re.escape(form)}(?![\d.,]*\d)", text):
             return True
     return False
+
+
+# A comma only belongs to the number when three digits follow it, or "2020, 2022"
+# captures "2020," as one token.
+NUMBER = re.compile(r"\d+(?:,\d{3})*(?:\.\d+)?")
+
+# A claim in prose cannot start mid-word: the 850 in "DJRogers850" is part of a name,
+# not a figure the model is asserting. A preceding minus or decimal point is fine.
+CLAIM = re.compile(r"(?<![A-Za-z0-9_])\d+(?:,\d{3})*(?:\.\d+)?")
+
+
+def extract(text: str) -> list[str]:
+    """Numbers the text is claiming, exactly as written. Skips digits inside names."""
+    return CLAIM.findall(text)
+
+
+def extract_all(text: str) -> list[str]:
+    """Every digit run, names included.
+
+    Used on tool results rather than on answers. Being permissive there only widens
+    what counts as available, so a span like "2025 w16" offers both 2025 and 16.
+    """
+    return NUMBER.findall(text)
+
+
+def normalise(number: str) -> str:
+    """Drop thousands separators so 13,021.88 and 13021.88 compare equal."""
+    return number.replace(",", "")

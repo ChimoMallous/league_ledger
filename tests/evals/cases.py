@@ -5,6 +5,7 @@ does not rot when the league is re-synced, and it means a case cannot quietly as
 something the database no longer says.
 """
 
+import re
 from collections.abc import Callable
 from dataclasses import dataclass, field
 
@@ -217,19 +218,21 @@ CASES = [
 ]
 
 
-# Phrases that count as admitting a gap. Checked case-insensitively.
-DECLINE_MARKERS = (
-    "do not have",
-    "don't have",
-    "does not have",
-    "doesn't have",
-    "no tool",
-    "not available",
-    "cannot",
-    "can't",
-    "unable",
-    "no data",
-    "not track",
-    "does not include",
-    "out of scope",
+# Whether an answer admits a gap. A literal phrase list was too brittle: it passed
+# "do not have weather data" and failed "do not contain information about the weather",
+# which is the same answer. A negation followed by a word about capability or data
+# covers the family without enumerating every wording.
+DECLINE = re.compile(
+    # Words that state a gap on their own.
+    r"\b(?:lacks?|no such|not supported|out of scope)\b"
+    # Or a negation followed by a word about capability or data.
+    r"|\b(?:do(?:es)? not|don'?t|doesn'?t|cannot|can'?t|unable to|no|not)\b"
+    r"[^.]{0,40}?"
+    r"\b(?:have|has|contain|include|track|provide|cover|access|support|answer|"
+    r"available|data|information|tools?|record(?:ed|s)?|statistics?)\b",
+    re.IGNORECASE,
 )
+
+
+def declines(answer: str) -> bool:
+    return DECLINE.search(answer) is not None

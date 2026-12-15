@@ -11,7 +11,7 @@ This is the number the project claims. Run it with:
 
 import pytest
 
-from evals.cases import CASES, DECLINE_MARKERS
+from evals.cases import CASES, declines
 from evals.conftest import LEAGUE_ID
 from league_ledger.ai.ask import NoAnswer, TooManyToolCalls, ask
 from league_ledger.ai.gemini import GeminiError
@@ -28,43 +28,50 @@ def score(conn, case):
         answer = ask(conn, LEAGUE_ID, case.question)
     except (GeminiError, NoAnswer, TooManyToolCalls) as exc:
         # A refusal to answer is scored. Anything else is a bug and should surface.
-        return False, f"{type(exc).__name__}: {exc}", set()
+        return False, f"{type(exc).__name__}: {exc}", set(), None
 
     text = answer["answer"]
     tools = {call["tool"] for call in answer["tool_calls"]}
 
+    report = answer["grounding"]
     missing = [fact for fact in facts if not mentions(text, fact)]
     invented = [word for word in case.forbid if word.casefold() in text.casefold()]
-    lowered = text.casefold()
-    refused = any(marker in lowered for marker in DECLINE_MARKERS)
+    refused = declines(text)
 
     if missing:
-        return False, f"missing {missing}", tools
+        return False, f"missing {missing}", tools, report
     if invented:
-        return False, f"invented {invented}", tools
+        return False, f"invented {invented}", tools, report
     if case.decline and not refused:
-        return False, "answered instead of declining", tools
-    return True, "", tools
+        return False, "answered instead of declining", tools, report
+    return True, "", tools, report
 
 
 @pytest.mark.evals
 def test_ask_accuracy(league):
     passed = 0
-    report = []
+    rows = []
+    ungrounded: list[tuple[str, list[str]]] = []
 
     for case in CASES:
-        ok, why, tools = score(league, case)
+        ok, why, tools, grounding = score(league, case)
         passed += ok
+        if grounding and grounding["ungrounded"]:
+            ungrounded.append((case.question, grounding["ungrounded"]))
         unexpected = "" if case.tools <= tools or not case.tools else f"used {tools}"
-        report.append((ok, case.question, why, unexpected, case.note))
+        flag = "" if not grounding else ("  " if grounding["verified"] else " ?")
+        rows.append((ok, flag, case.question, why or unexpected or case.note))
 
-    print(f"\n{'':2} {'question':<62} notes")
+    print(f"\n{'':2} {'':2} {'question':<62} notes")
     print("-" * 100)
-    for ok, question, why, unexpected, note in report:
-        print(f"{'ok' if ok else 'XX'} {question[:60]:<62} {why or unexpected or note}")
+    for ok, flag, question, note in rows:
+        print(f"{'ok' if ok else 'XX'}{flag} {question[:60]:<62} {note}")
 
     accuracy = passed / len(CASES)
     print("-" * 100)
     print(f"{passed}/{len(CASES)} correct, accuracy {accuracy:.0%}")
+    print(f"{len(CASES) - len(ungrounded)}/{len(CASES)} fully grounded")
+    for question, numbers in ungrounded:
+        print(f"   ? {question[:58]:<60} ungrounded {numbers}")
 
     assert accuracy >= MINIMUM_ACCURACY, f"accuracy {accuracy:.0%} fell below the floor"

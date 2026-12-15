@@ -3,6 +3,7 @@ import json
 import psycopg
 
 from league_ledger.ai.gemini import generate, model_name
+from league_ledger.ai.grounding import check
 from league_ledger.ai.tools import DECLARATIONS, UnknownTool, call
 
 MAX_TOOL_CALLS = 5
@@ -60,6 +61,7 @@ def ask(
                 "answer": text,
                 "tool_calls": used,
                 "model": model_name(),
+                "grounding": check(text, used, question),
             }
 
         if len(used) + len(wanted) > max_tool_calls:

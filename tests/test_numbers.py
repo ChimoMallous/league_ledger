@@ -1,6 +1,6 @@
 import pytest
 
-from league_ledger.ai.numbers import mentions, renderings
+from league_ledger.ai.numbers import extract, extract_all, mentions, renderings
 
 
 @pytest.mark.parametrize(
@@ -53,3 +53,23 @@ def test_mentions_rejects(text, value):
 def test_mentions_strings_are_case_insensitive():
     assert mentions("Manager DJRogers850 was unlucky", "djrogers850")
     assert not mentions("Manager Ltrain6590 was unlucky", "DJRogers850")
+
+
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        ("A luck rating of -7.78.", ["7.78"]),
+        ("DJRogers850 has 3 titles.", ["3"]),  # 850 belongs to the name
+        ("Won in 2020, 2022 and 2025.", ["2020", "2022", "2025"]),
+        ("They conceded 13,021.88 points.", ["13,021.88"]),
+        ("Finished 6th in 2020.", ["6", "2020"]),
+        ("Team T7 scored 100.", ["100"]),
+    ],
+)
+def test_extract_reads_claims_not_names(text, expected):
+    assert extract(text) == expected
+
+
+def test_extract_all_is_permissive_for_tool_values():
+    assert extract_all("2025 w16") == ["2025", "16"]
+    assert extract("2025 w16") == ["2025"]
