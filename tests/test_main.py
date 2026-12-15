@@ -189,3 +189,46 @@ def test_records_404_when_no_completed_games(monkeypatch):
     response = client.get("/leagues/2127/records")
 
     assert response.status_code == 404
+
+
+def test_league_returns_summary(monkeypatch):
+    summary = {"league_id": 2127, "name": "League of Clutch", "members": []}
+    monkeypatch.setattr(main, "connect", lambda: FakeConnection())
+    monkeypatch.setattr(main, "get_league", lambda conn, league_id: summary)
+
+    response = client.get("/leagues/2127")
+
+    assert response.status_code == 200
+    assert response.json() == summary
+
+
+def test_league_404_when_not_synced(monkeypatch):
+    monkeypatch.setattr(main, "connect", lambda: FakeConnection())
+    monkeypatch.setattr(main, "get_league", lambda conn, league_id: None)
+
+    response = client.get("/leagues/2127")
+
+    assert response.status_code == 404
+    assert response.json() == {"detail": "League 2127 has not been synced"}
+
+
+def test_head_to_head_passes_member_filter(monkeypatch):
+    calls = []
+
+    def fake_get_head_to_head(conn, league_id, member_id):
+        calls.append((league_id, member_id))
+        return [{"wins": 13}]
+
+    monkeypatch.setattr(main, "connect", lambda: FakeConnection())
+    monkeypatch.setattr(main, "get_head_to_head", fake_get_head_to_head)
+
+    assert client.get("/leagues/2127/head-to-head").status_code == 200
+    assert client.get("/leagues/2127/head-to-head?member_id=abc").status_code == 200
+    assert calls == [(2127, None), (2127, "abc")]
+
+
+def test_head_to_head_404_when_no_games(monkeypatch):
+    monkeypatch.setattr(main, "connect", lambda: FakeConnection())
+    monkeypatch.setattr(main, "get_head_to_head", lambda conn, league_id, member_id: [])
+
+    assert client.get("/leagues/2127/head-to-head").status_code == 404

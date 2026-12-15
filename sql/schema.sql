@@ -36,3 +36,40 @@ create table if not exists raw_payloads (
     payload jsonb not null,
     primary key (league_id, season, view)
 );
+
+create table if not exists leagues (
+    league_id integer primary key,
+    name text not null,
+    first_season integer not null,
+    last_synced_at timestamptz not null default now()
+);
+
+
+create table if not exists members (
+    league_id integer not null,
+    member_id text not null,
+    display_name text not null,
+    primary key (league_id, member_id)
+);
+
+
+-- One row per ESPN account that belongs to someone who already has another one,
+-- for managers who left and rejoined under a new login. Hand written, because at
+-- a dozen people a year the cost of being wrong outweighs anything automatic.
+create table if not exists member_aliases (
+    league_id integer not null,
+    member_id text not null,
+    canonical_member_id text not null,
+    primary key (league_id, member_id),
+    check (member_id <> canonical_member_id)
+);
+
+
+-- Team rows attributed to a canonical manager. Every per-manager query reads this
+-- instead of teams, so alias resolution lives in exactly one place.
+create or replace view manager_teams as
+select t.*,
+       coalesce(a.canonical_member_id, t.member_id) as canonical_member_id
+from teams t
+left join member_aliases a on a.league_id = t.league_id
+                          and a.member_id = t.member_id;

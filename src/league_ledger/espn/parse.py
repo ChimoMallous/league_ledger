@@ -41,3 +41,11 @@ def parse_matchups(data: dict) -> list[dict]:
             }
         )
     return rows
+
+
+def parse_members(data: dict) -> list[dict]:
+    """ESPN also returns each member's real first and last name. We do not store them."""
+    return [
+        {"member_id": member["id"], "display_name": member["displayName"]}
+        for member in data.get("members", [])
+    ]

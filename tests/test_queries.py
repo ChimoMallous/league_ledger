@@ -3,9 +3,11 @@ from pathlib import Path
 
 from conftest import TEST_LEAGUE_ID
 
-from league_ledger.espn.parse import parse_matchups, parse_teams
-from league_ledger.load import save_matchups, save_teams
+from league_ledger.espn.parse import parse_matchups, parse_members, parse_teams
+from league_ledger.load import save_league, save_matchups, save_members, save_teams
 from league_ledger.queries.champions import get_champions
+from league_ledger.queries.head_to_head import get_head_to_head
+from league_ledger.queries.leagues import get_league
 from league_ledger.queries.matchups import get_matchups
 from league_ledger.queries.records import get_records
 from league_ledger.queries.standings import get_standings
@@ -67,8 +69,48 @@ def test_standings_unknown_season_returns_empty_list(db):
 def load_2025(db):
     teams = json.loads(TEAM_FIXTURE.read_text(encoding="utf-8"))
     matchups = json.loads(MATCHUP_FIXTURE.read_text(encoding="utf-8"))
+    save_members(db, TEST_LEAGUE_ID, parse_members(teams))
     save_teams(db, TEST_LEAGUE_ID, parse_teams(teams))
     save_matchups(db, TEST_LEAGUE_ID, parse_matchups(matchups))
+
+
+def game(week, home_team_id, away_team_id, home_score, away_score):
+    return {
+        "season": 2026,
+        "week": week,
+        "home_team_id": home_team_id,
+        "away_team_id": away_team_id,
+        "home_score": home_score,
+        "away_score": away_score,
+        "playoff_tier": "NONE",
+        "is_complete": True,
+    }
+
+
+def load_three_managers(db):
+    """Teams 1, 2 and 3 owned by member-1, member-2, member-3. A round robin."""
+    save_members(
+        db,
+        TEST_LEAGUE_ID,
+        [
+            {"member_id": f"member-{i}", "display_name": f"Manager {i}"}
+            for i in (1, 2, 3)
+        ],
+    )
+    save_teams(
+        db,
+        TEST_LEAGUE_ID,
+        [team(i, wins=1, points_for=300.0) for i in (1, 2, 3)],
+    )
+    save_matchups(
+        db,
+        TEST_LEAGUE_ID,
+        [
+            game(1, 1, 2, 110.0, 100.0),
+            game(2, 1, 3, 90.0, 120.0),
+            game(3, 2, 3, 105.0, 105.0),
+        ],
+    )
 
 
 def test_matchups_whole_season(db):
@@ -188,3 +230,98 @@ def test_records_unknown_season_returns_empty_dict(db):
     load_2025(db)
 
     assert get_records(db, TEST_LEAGUE_ID, season=1999) == {}
+
+
+def test_head_to_head_every_ordered_pair(db):
+    load_three_managers(db)
+
+    rows = get_head_to_head(db, TEST_LEAGUE_ID)
+
+    # 3 managers, each against the other 2.
+    assert len(rows) == 6
+    assert sum(row["games"] for row in rows) == 6
+    assert sum(row["wins"] for row in rows) == 2
+    assert sum(row["ties"] for row in rows) == 2
+
+
+def test_head_to_head_records_are_mirrored(db):
+    load_three_managers(db)
+
+    rows = {
+        (r["member_id"], r["opponent_id"]): r
+        for r in get_head_to_head(db, TEST_LEAGUE_ID)
+    }
+
+    one_vs_two = rows[("member-1", "member-2")]
+    two_vs_one = rows[("member-2", "member-1")]
+    assert (one_vs_two["wins"], one_vs_two["losses"]) == (1, 0)
+    assert (two_vs_one["wins"], two_vs_one["losses"]) == (0, 1)
+    assert one_vs_two["points_for"] == two_vs_one["points_against"] == 110.0
+    assert one_vs_two["manager"] == "Manager 1"
+    assert one_vs_two["opponent"] == "Manager 2"
+
+
+def test_head_to_head_filtered_to_one_manager(db):
+    load_three_managers(db)
+
+    rows = get_head_to_head(db, TEST_LEAGUE_ID, member_id="member-1")
+
+    assert {row["opponent_id"] for row in rows} == {"member-2", "member-3"}
+
+
+def test_head_to_head_merges_aliased_accounts(db):
+    """member-2 is really member-1 under a second login, so their games combine."""
+    load_three_managers(db)
+    db.execute(
+        "insert into member_aliases values (%s, 'member-2', 'member-1')",
+        (TEST_LEAGUE_ID,),
+    )
+
+    rows = get_head_to_head(db, TEST_LEAGUE_ID)
+
+    # Only member-1 and member-3 remain, and week 1 was the merged manager playing
+    # themselves, so it drops out.
+    assert {row["member_id"] for row in rows} == {"member-1", "member-3"}
+    merged = next(row for row in rows if row["member_id"] == "member-1")
+    assert merged["games"] == 2
+    assert (merged["wins"], merged["losses"], merged["ties"]) == (0, 1, 1)
+
+
+def test_head_to_head_ignores_incomplete_games(db):
+    load_three_managers(db)
+    save_matchups(
+        db, TEST_LEAGUE_ID, [{**game(4, 1, 2, 200.0, 0.0), "is_complete": False}]
+    )
+
+    rows = get_head_to_head(db, TEST_LEAGUE_ID, member_id="member-1")
+
+    assert sum(row["games"] for row in rows) == 2
+
+
+def test_head_to_head_unsynced_league_returns_empty_list(db):
+    assert get_head_to_head(db, TEST_LEAGUE_ID) == []
+
+
+def test_league_summary_counts_seasons_and_games(db):
+    load_2025(db)
+    save_league(db, TEST_LEAGUE_ID, "League of Clutch", 2019)
+
+    found = get_league(db, TEST_LEAGUE_ID)
+
+    assert found["name"] == "League of Clutch"
+    assert found["first_season"] == 2019
+    assert found["last_season"] == 2025
+    # 84 of the 85 scheduled games were played. One week 16 consolation game sits
+    # in the schedule with both teams on 0.0.
+    assert found["games"] == 84
+    assert found["last_synced_at"] is not None
+
+    # 11 accounts for 10 teams: one manager has a second, unused login.
+    members = found["members"]
+    assert len(members) == 11
+    assert sum(m["seasons"] for m in members) == 10
+    assert sum(1 for m in members if m["seasons"] == 0) == 1
+
+
+def test_league_summary_unsynced_league_returns_none(db):
+    assert get_league(db, TEST_LEAGUE_ID) is None

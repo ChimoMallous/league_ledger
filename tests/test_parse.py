@@ -3,7 +3,7 @@ from pathlib import Path
 
 import pytest
 
-from league_ledger.espn.parse import parse_matchups, parse_teams
+from league_ledger.espn.parse import parse_matchups, parse_members, parse_teams
 
 TEAM_FIXTURE = Path(__file__).parent / "fixtures" / "2025_mTeam.json"
 MATCHUP_FIXTURE = Path(__file__).parent / "fixtures" / "2025_mMatchupScore.json"
@@ -81,3 +81,23 @@ def test_parse_matchups_undecided_game_incomplete():
         ],
     }
     assert parse_matchups(data)[0]["is_complete"] is False
+
+
+def test_parse_members_keeps_only_id_and_display_name():
+    data = json.loads(TEAM_FIXTURE.read_text(encoding="utf-8"))
+
+    rows = parse_members(data)
+
+    # 11 accounts for 10 teams: one manager has a second, unused login.
+    assert len(rows) == 11
+    assert all(set(row) == {"member_id", "display_name"} for row in rows)
+    assert all(row["member_id"].startswith("{") for row in rows)
+
+
+def test_parse_members_drops_real_names():
+    data = json.loads(TEAM_FIXTURE.read_text(encoding="utf-8"))
+    assert "firstName" in data["members"][0]
+
+    rows = parse_members(data)
+
+    assert not any("firstName" in row or "lastName" in row for row in rows)

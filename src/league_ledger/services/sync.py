@@ -1,16 +1,23 @@
 import psycopg
 
 from league_ledger.espn.client import ESPNError, fetch_season
-from league_ledger.espn.parse import parse_matchups, parse_teams
-from league_ledger.load import save_matchups, save_raw_payload, save_teams
+from league_ledger.espn.parse import parse_matchups, parse_members, parse_teams
+from league_ledger.load import (
+    save_league,
+    save_matchups,
+    save_members,
+    save_raw_payload,
+    save_teams,
+)
 
-VIEWS = ["mTeam", "mMatchupScore"]
+VIEWS = ["mTeam", "mMatchupScore", "mSettings"]
 
 
 def save_season(
     conn: psycopg.Connection, league_id: int, season: int, payload: dict
 ) -> None:
     save_raw_payload(conn, league_id, season, ",".join(VIEWS), payload)
+    save_members(conn, league_id, parse_members(payload))
     save_teams(conn, league_id, parse_teams(payload))
     save_matchups(conn, league_id, parse_matchups(payload))
 
@@ -49,5 +56,11 @@ def sync_league(
             failed[season] = type(exc).__name__
         else:
             loaded.append(season)
+
+    # previousSeasons over-reports, so the league really starts at the first season
+    # that actually came back.
+    if loaded:
+        name = current.get("settings", {}).get("name") or f"League {league_id}"
+        save_league(conn, league_id, name, min(loaded))
 
     return {"loaded": loaded, "failed": failed}

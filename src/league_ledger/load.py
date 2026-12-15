@@ -65,3 +65,32 @@ def save_matchups(conn: psycopg.Connection, league_id: int, rows: list[dict]) ->
             """,
             {**row, "league_id": league_id},
         )
+
+
+def save_members(conn: psycopg.Connection, league_id: int, rows: list[dict]) -> None:
+    for row in rows:
+        conn.execute(
+            """
+            insert into members (league_id, member_id, display_name)
+            values (%(league_id)s, %(member_id)s, %(display_name)s)
+            on conflict (league_id, member_id) do update set
+                display_name = excluded.display_name
+            """,
+            {**row, "league_id": league_id},
+        )
+
+
+def save_league(
+    conn: psycopg.Connection, league_id: int, name: str, first_season: int
+) -> None:
+    conn.execute(
+        """
+        insert into leagues (league_id, name, first_season)
+        values (%s, %s, %s)
+        on conflict (league_id) do update set
+            name = excluded.name,
+            first_season = excluded.first_season,
+            last_synced_at = now()
+        """,
+        (league_id, name, first_season),
+    )
