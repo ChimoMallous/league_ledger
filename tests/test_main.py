@@ -144,3 +144,48 @@ def test_matchups_rejects_non_numeric_week():
     response = client.get("/leagues/2127/seasons/2025/matchups?week=abc")
 
     assert response.status_code == 422
+
+
+def test_champions_returns_rows(monkeypatch):
+    rows = [{"season": 2025, "team_id": 8, "name": "Team 8"}]
+    monkeypatch.setattr(main, "connect", lambda: FakeConnection())
+    monkeypatch.setattr(main, "get_champions", lambda conn, league_id: rows)
+
+    response = client.get("/leagues/2127/champions")
+
+    assert response.status_code == 200
+    assert response.json() == rows
+
+
+def test_champions_404_when_no_finished_seasons(monkeypatch):
+    monkeypatch.setattr(main, "connect", lambda: FakeConnection())
+    monkeypatch.setattr(main, "get_champions", lambda conn, league_id: [])
+
+    response = client.get("/leagues/2127/champions")
+
+    assert response.status_code == 404
+    assert response.json() == {"detail": "No finished seasons for league 2127"}
+
+
+def test_records_passes_season_filter(monkeypatch):
+    calls = []
+
+    def fake_get_records(conn, league_id, season):
+        calls.append((league_id, season))
+        return {"highest_score": {"score": 223.14}}
+
+    monkeypatch.setattr(main, "connect", lambda: FakeConnection())
+    monkeypatch.setattr(main, "get_records", fake_get_records)
+
+    assert client.get("/leagues/2127/records").status_code == 200
+    assert client.get("/leagues/2127/records?season=2025").status_code == 200
+    assert calls == [(2127, None), (2127, 2025)]
+
+
+def test_records_404_when_no_completed_games(monkeypatch):
+    monkeypatch.setattr(main, "connect", lambda: FakeConnection())
+    monkeypatch.setattr(main, "get_records", lambda conn, league_id, season: {})
+
+    response = client.get("/leagues/2127/records")
+
+    assert response.status_code == 404

@@ -5,7 +5,9 @@ from conftest import TEST_LEAGUE_ID
 
 from league_ledger.espn.parse import parse_matchups, parse_teams
 from league_ledger.load import save_matchups, save_teams
+from league_ledger.queries.champions import get_champions
 from league_ledger.queries.matchups import get_matchups
+from league_ledger.queries.records import get_records
 from league_ledger.queries.standings import get_standings
 
 FIXTURES = Path(__file__).parent / "fixtures"
@@ -97,3 +99,92 @@ def test_matchups_unknown_week_returns_empty_list(db):
     load_2025(db)
 
     assert get_matchups(db, TEST_LEAGUE_ID, 2025, week=99) == []
+
+
+def test_champions_one_row_per_finished_season(db):
+    load_2025(db)
+
+    rows = get_champions(db, TEST_LEAGUE_ID)
+
+    assert len(rows) == 1
+    assert rows[0]["season"] == 2025
+    assert rows[0]["team_id"] == 8
+    assert rows[0]["wins"] == 9
+    assert rows[0]["points_for"] == 1584.5
+
+
+def test_champions_skips_in_progress_seasons(db):
+    """An unfinished season has final_rank 0 for every team, so it has no champion."""
+    save_teams(db, TEST_LEAGUE_ID, [team(1, wins=8, points_for=1200.0)])
+
+    assert get_champions(db, TEST_LEAGUE_ID) == []
+
+
+def test_records_finds_all_four_extremes(db):
+    load_2025(db)
+
+    found = get_records(db, TEST_LEAGUE_ID)
+
+    assert set(found) == {
+        "highest_score",
+        "lowest_score",
+        "biggest_blowout",
+        "closest_game",
+    }
+    assert found["highest_score"]["score"] == 223.14
+    assert found["lowest_score"]["score"] == 51.0
+    assert found["biggest_blowout"]["margin"] == 97.58
+    assert found["closest_game"]["margin"] == 0.6
+
+
+def test_records_report_the_winning_side_of_a_margin(db):
+    load_2025(db)
+
+    found = get_records(db, TEST_LEAGUE_ID)
+
+    blowout = found["biggest_blowout"]
+    assert blowout["score"] > blowout["opponent_score"]
+    assert blowout["team"] and blowout["opponent"]
+    assert blowout["week"] == 7
+
+    close = found["closest_game"]
+    assert close["score"] > close["opponent_score"]
+
+
+def test_records_count_a_team_whether_it_was_home_or_away(db):
+    """Week 1 2025: team 9 away for 108.48, team 2 home for 105.22."""
+    load_2025(db)
+
+    found = get_records(db, TEST_LEAGUE_ID, season=2025)
+
+    assert found["highest_score"]["team_id"] == 6
+    assert found["lowest_score"]["team_id"] == 9
+
+
+def test_records_ignore_incomplete_games(db):
+    load_2025(db)
+
+    save_matchups(
+        db,
+        TEST_LEAGUE_ID,
+        [
+            {
+                "season": 2025,
+                "week": 99,
+                "home_team_id": 1,
+                "away_team_id": 2,
+                "home_score": 999.0,
+                "away_score": 0.0,
+                "playoff_tier": "NONE",
+                "is_complete": False,
+            }
+        ],
+    )
+
+    assert get_records(db, TEST_LEAGUE_ID)["highest_score"]["score"] == 223.14
+
+
+def test_records_unknown_season_returns_empty_dict(db):
+    load_2025(db)
+
+    assert get_records(db, TEST_LEAGUE_ID, season=1999) == {}

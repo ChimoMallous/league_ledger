@@ -4,7 +4,9 @@ from fastapi.responses import JSONResponse
 
 from league_ledger.db import connect
 from league_ledger.espn.client import ESPNUnavailable, LeagueIsPrivate, LeagueNotFound
+from league_ledger.queries.champions import get_champions
 from league_ledger.queries.matchups import get_matchups
+from league_ledger.queries.records import get_records
 from league_ledger.queries.standings import get_standings
 from league_ledger.services.sync import sync_league
 
@@ -58,3 +60,25 @@ def matchups(league_id: int, season: int, week: int | None = None) -> list[dict]
             status_code=404, detail=f"No matchups for league {league_id} in {season}"
         )
     return rows
+
+
+@app.get("/leagues/{league_id}/champions")
+def champions(league_id: int) -> list[dict]:
+    with connect() as conn:
+        rows = get_champions(conn, league_id)
+    if not rows:
+        raise HTTPException(
+            status_code=404, detail=f"No finished seasons for league {league_id}"
+        )
+    return rows
+
+
+@app.get("/leagues/{league_id}/records")
+def records(league_id: int, season: int | None = None) -> dict:
+    with connect() as conn:
+        found = get_records(conn, league_id, season)
+    if not found:
+        raise HTTPException(
+            status_code=404, detail=f"No completed games for league {league_id}"
+        )
+    return found
