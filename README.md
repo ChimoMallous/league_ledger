@@ -3,7 +3,7 @@
 A FastAPI service that pulls an ESPN fantasy football league into Postgres and answers
 questions about it, including in plain English.
 
-ESPN gives you this season. It does not tell you who has been unlucky for eight years,
+ESPN gives you this season. It does not tell you who has been unlucky for a decade,
 who owns the longest winning streak, or who scored the most points in league history and
 still missed the playoffs. This does.
 
