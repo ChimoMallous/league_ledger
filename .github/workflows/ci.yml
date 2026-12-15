@@ -5,6 +5,22 @@ on: [push, pull_request]
 jobs:
   check:
     runs-on: ubuntu-latest
+
+    services:
+      db:
+        image: postgres:17
+        env:
+          POSTGRES_USER: league
+          POSTGRES_PASSWORD: password
+          POSTGRES_DB: league_ledger
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v6
@@ -12,3 +28,5 @@ jobs:
       - run: uv run ruff check .
       - run: uv run ruff format --check .
       - run: uv run pytest
+        env:
+          DATABASE_URL: postgresql://league:password@127.0.0.1:5432/league_ledger

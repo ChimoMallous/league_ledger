@@ -4,6 +4,16 @@ from league_ledger.espn.client import ESPNError, fetch_season
 from league_ledger.espn.parse import parse_matchups, parse_teams
 from league_ledger.load import save_matchups, save_raw_payload, save_teams
 
+VIEWS = ["mTeam", "mMatchupScore"]
+
+
+def save_season(
+    conn: psycopg.Connection, league_id: int, season: int, payload: dict
+) -> None:
+    save_raw_payload(conn, league_id, season, ",".join(VIEWS), payload)
+    save_teams(conn, league_id, parse_teams(payload))
+    save_matchups(conn, league_id, parse_matchups(payload))
+
 
 def sync_season(
     conn: psycopg.Connection,
@@ -11,14 +21,8 @@ def sync_season(
     season: int,
     cookies: dict[str, str] | None = None,
 ) -> None:
-    team_data = fetch_season(league_id, season, ["mTeam"], cookies)
-    matchup_data = fetch_season(league_id, season, ["mMatchupScore"], cookies)
-
-    save_raw_payload(conn, league_id, season, "mTeam", team_data)
-    save_raw_payload(conn, league_id, season, "mMatchupScore", matchup_data)
-
-    save_teams(conn, league_id, parse_teams(team_data))
-    save_matchups(conn, league_id, parse_matchups(matchup_data))
+    payload = fetch_season(league_id, season, VIEWS, cookies)
+    save_season(conn, league_id, season, payload)
 
 
 def sync_league(
@@ -27,15 +31,20 @@ def sync_league(
     current_season: int,
     cookies: dict[str, str] | None = None,
 ) -> dict:
-    settings = fetch_season(league_id, current_season, ["mSettings"], cookies)
-    seasons = [*settings["status"]["previousSeasons"], current_season]
+    # Every view response carries `status`, so the current season's own payload
+    # also gives the season list. No separate mSettings request.
+    current = fetch_season(league_id, current_season, VIEWS, cookies)
+    seasons = [*current["status"]["previousSeasons"], current_season]
 
     loaded = []
     failed = {}
     for season in seasons:
         try:
             with conn.transaction():
-                sync_season(conn, league_id, season, cookies)
+                if season == current_season:
+                    save_season(conn, league_id, season, current)
+                else:
+                    sync_season(conn, league_id, season, cookies)
         except ESPNError as exc:
             failed[season] = type(exc).__name__
         else:

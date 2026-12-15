@@ -8,6 +8,11 @@ A FastAPI service that syncs an ESPN fantasy football league into Postgres and s
 
 The goal is a small real service with real users (my league): professional engineering practices, a live deployment, and one grounded AI feature: a league analyst you can ask questions in plain English ("who's the unluckiest team?"), answered by an LLM that calls our tested SQL queries as tools.
 
+The point of that feature is not that it answers questions, it is that the answers are
+checkable. The model cannot write SQL, every number it reports has to appear in a tool
+result, and a fixed eval set scores how often it gets things right. Wiring an LLM to a
+database is easy; proving it is not making numbers up is the part worth building.
+
 Out of scope: a frontend, user accounts, writing to ESPN, other sports, an ORM or migration framework, Redis, vector databases, embeddings/RAG, agent frameworks, multi-agent setups, chat history storage, microservices, Kubernetes.
 
 ## Status
@@ -34,7 +39,7 @@ Timeline: phases 1 and 2 by summer 2027, phase 3 live for the 2027 NFL season.
 
 ## Architecture
 
-Routers handle HTTP, `services/` runs the sync, `espn/` talks to ESPN, `load.py` writes rows to Postgres, and `queries/` holds the read SQL.
+`main.py` handles HTTP, `services/` runs the sync, `espn/` talks to ESPN, `load.py` writes rows to Postgres, and `queries/` holds the read SQL. Endpoints move into `routers/` once there are enough of them to be worth splitting.
 
 &#91;embedded content: request flow · 4 layers, 1 database\]
 
@@ -69,7 +74,7 @@ Everything is keyed by `league_id` and `season`. Loads are upserts, so re-syncin
 | `raw_payloads` | ESPN response | league\_id, season, view, fetched\_at, payload (JSONB) |
 | `leagues` | League | league\_id (PK), name, first\_season, last\_synced\_at |
 | `members` | ESPN user in a league | league\_id, member\_id, display\_name |
-| `teams` | Team per season | league\_id, season, team\_id, member\_id, name, wins, losses, points\_for, points\_against, final\_rank |
+| `teams` | Team per season | league\_id, season, team\_id, member\_id, name, wins, losses, ties, points\_for, points\_against, final\_rank |
 | `matchups` | Game | league\_id, season, week, home\_team\_id, away\_team\_id, home\_score, away\_score, playoff\_tier, is\_complete |
 | `roster_slots` | Player per team per week | league\_id, season, week, team\_id, player\_id, player\_name, position, lineup\_slot, points |
 
@@ -168,7 +173,7 @@ ESPN cookies come in as request headers on `POST /sync`, or from environment var
 | M1 | Offline ETL | 2–3 | Fetching and parsing are tested against fixtures, no network |
 | M2 | League in Postgres | 4 | League 2127 syncs into Postgres; syncing twice changes nothing |
 | M3 | v1 API | 5–6 | Every read endpoint works on a league synced from an empty database |
-| M4 | Green CI | 7 | Every push runs ruff and pytest on GitHub Actions |
+| M4 | Green CI | 7 | Every push runs ruff and pytest on GitHub Actions, with a Postgres service container so the database tests actually run instead of skipping |
 | M5 | Live | 8–10 | Public URL backed by Neon, secrets only in environment variables |
 | M6 | Hands-off sync | 11 | A scheduler syncs the league with no manual step |
 | M7 | First grounded answer | 12–13 | `/ask` answers a question by calling a query tool, and its numbers match the database |

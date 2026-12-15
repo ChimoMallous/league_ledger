@@ -1,3 +1,4 @@
+import os
 from pathlib import Path
 
 import psycopg
@@ -16,6 +17,8 @@ def db():
     try:
         conn = connect()
     except psycopg.OperationalError:
+        if os.environ.get("CI"):
+            raise
         pytest.skip("Postgres is not running")
 
     conn.execute(SCHEMA.read_text(encoding="utf-8"))
